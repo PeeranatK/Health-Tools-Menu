@@ -1,0 +1,483 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pediatric Calculator (Offline)</title>
+<style>
+  :root{
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --muted: #64748b;
+    --text: #0f172a;
+    --accent: #0f172a;
+    --border: #e2e8f0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: ui-sans-serif, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .muted { color: var(--muted); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 12px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  }
+  .grid { display: grid; gap: 10px; }
+  @media (min-width: 720px){
+    .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+    .grid-2 { grid-template-columns: 1fr 1fr; }
+  }
+  label { font-size: 13px; color: var(--muted); display:block; margin-bottom:4px; }
+  input[type=number], select, input[type=text] {
+    width: 100%; font-size: 16px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+  }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin: 12px 0; }
+  .tab { border:1px solid var(--border); background:#fff; padding:8px 12px; border-radius: 999px; font-size: 14px; cursor:pointer; }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  table { width:100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 8px; text-align: left; vertical-align: top; }
+  thead th { position: sticky; top:0; background: #f1f5f9; z-index: 1; }
+  tbody tr { border-top: 1px solid var(--border); }
+  .pill { display:inline-block; background:#eef2ff; color:#3730a3; padding:2px 8px; border-radius:999px; font-size:12px; }
+  .small { font-size: 12px; }
+  .section { font-weight:600; margin: 18px 0 6px; color:#111827; }
+  .footer { color: var(--muted); font-size: 13px; margin-top: 12px; }
+  .kpi { font-size: 22px; font-weight: 650; }
+  .kpi-sub { font-size: 14px; color: var(--muted); }
+  .row { display:flex; gap:12px; align-items:center; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header style="margin-bottom:12px;">
+      <h1>Pediatric Calculator</h1>
+      <div class="muted small">สร้างจากไฟล์: ER TSH Pediatric Calculator.xlsx — ใช้งานแบบออฟไลน์</div>
+    </header>
+
+    <div class="card">
+      <div class="grid grid-3">
+        <div>
+          <label>โหมดอายุ</label>
+          <select id="ageUnit">
+            <option value="yr">อายุ (ปี)</option>
+            <option value="mo">อายุ (เดือน)</option>
+          </select>
+        </div>
+        <div id="ageYearsBox">
+          <label>อายุ (ปี)</label>
+          <input id="ageYears" type="number" min="0" step="0.5" value="1">
+        </div>
+        <div id="ageMonthsBox" style="display:none;">
+          <label>อายุ (เดือน)</label>
+          <input id="ageMonths" type="number" min="0" max="12" step="1" value="6">
+        </div>
+      </div>
+
+      <div class="grid grid-2" style="margin-top:10px;">
+        <div class="row">
+          <input id="useIBWHelper" type="checkbox" checked>
+          <label for="useIBWHelper">คำนวณ IBW จากอายุ (APLS)</label>
+        </div>
+        <div>
+          <label>IBW (kg)</label>
+          <input id="ibw" type="number" min="0" step="0.1" value="10">
+          <div class="small muted" id="ibwSuggest"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="dose">ยาลดไข้/ยาอื่น</button>
+      <button class="tab" data-tab="atb">Antibiotics</button>
+      <button class="tab" data-tab="fluid">สารน้ำ (IV Fluid)</button>
+      <button class="tab" data-tab="pals">PALS/Resus</button>
+    </div>
+
+    <div id="searchBar" class="row" style="margin:8px 0 10px;">
+      <input id="search" type="text" placeholder="พิมพ์ชื่อยา / preparation / note เพื่อค้นหาอย่างรวดเร็ว">
+    </div>
+
+    <section id="doseSec" class="card" style="display:block;">
+      <div style="overflow:auto; max-height: 65vh;">
+        <table>
+          <thead>
+            <tr>
+              <th>Drug</th>
+              <th>Preparation</th>
+              <th>Dose (ข้อความจากไฟล์)</th>
+              <th>คำนวณ (mg/ต่อครั้ง)</th>
+              <th>ปริมาณ (mL/tab/vial)</th>
+              <th>Interval</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody id="doseBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="atbSec" class="card" style="display:none;">
+      <div style="overflow:auto; max-height: 65vh;">
+        <table>
+          <thead>
+            <tr>
+              <th>Drug</th>
+              <th>Preparation</th>
+              <th>Dose (ข้อความจากไฟล์)</th>
+              <th>คำนวณ (ต่อครั้ง)</th>
+              <th>ปริมาณ (mL/tab/vial)</th>
+              <th>Interval</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody id="atbBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="fluidSec" class="card" style="display:none;">
+      <div class="grid grid-3">
+        <div>
+          <div class="kpi" id="maintKpi">—</div>
+          <div class="kpi-sub">Maintenance (mL/hr)</div>
+        </div>
+        <div>
+          <label>% dehydration</label>
+          <select id="dehyd">
+            <option>0</option><option>3</option><option>5</option><option>6</option><option>7</option><option>9</option><option>10</option><option>12</option><option>15</option>
+          </select>
+        </div>
+        <div>
+          <div class="kpi" id="bolusKpi">—</div>
+          <div class="kpi-sub">Bolus NSS (mL)</div>
+        </div>
+      </div>
+      <div class="grid grid-3" style="margin-top:8px;">
+        <div>
+          <div class="kpi" id="defTot">—</div>
+          <div class="kpi-sub">Deficit รวม 24 ชม. (mL)</div>
+        </div>
+        <div>
+          <div class="kpi" id="defHr">—</div>
+          <div class="kpi-sub">เติม Deficit เฉลี่ย (mL/hr)</div>
+        </div>
+        <div>
+          <div class="kpi" id="totalHr">—</div>
+          <div class="kpi-sub">IV รวม (mL/hr)</div>
+        </div>
+      </div>
+      <div class="small muted" style="margin-top:8px;">
+        แนะนำชนิดสารน้ำ: NB: N/5; &lt;1 yr: N/2; 1–6 mo: N/4; 6 mo–6 yr: N/3; &gt;6 yr: N/2; ≥1 yr cardio-stable: NSS
+      </div>
+    </section>
+
+    <section id="palsSec" class="card" style="display:none;">
+      <div class="grid grid-3">
+        <div><div class="kpi" id="ettCuff">—</div><div class="kpi-sub">ETT (Cuff)</div></div>
+        <div><div class="kpi" id="ettUncuff">—</div><div class="kpi-sub">ETT (Uncuff)</div></div>
+        <div><div class="kpi" id="ettDepth">—</div><div class="kpi-sub">ETT depth (cm)</div></div>
+      </div>
+      <div class="grid grid-3" style="margin-top:8px;">
+        <div><div class="kpi" id="suctionNG">—</div><div class="kpi-sub">Suction / NG / Foley (#)</div></div>
+        <div><div class="kpi" id="icdSize">—</div><div class="kpi-sub">ICD size (#)</div></div>
+        <div><div class="kpi" id="blade">—</div><div class="kpi-sub">Blade</div></div>
+      </div>
+
+      <div class="section">Cardiac Arrest (Asystole/PEA)</div>
+      <div class="grid grid-3">
+        <div class="card">
+          <div class="small">Adrenaline 1:10,000</div>
+          <div class="kpi small" id="epiIV">—</div>
+          <div class="muted small">IV/IO mg/dose</div>
+          <div class="kpi small" id="epiET">—</div>
+          <div class="muted small">ETT mg/dose</div>
+        </div>
+        <div class="card">
+          <div class="small">Amiodarone</div>
+          <div class="kpi small" id="amio">—</div>
+          <div class="muted small">mg/dose</div>
+        </div>
+        <div class="card">
+          <div class="small">Lidocaine (loading)</div>
+          <div class="kpi small" id="lido">—</div>
+          <div class="muted small">mg/dose</div>
+        </div>
+      </div>
+
+      <div class="section">Defibrillation</div>
+      <div class="grid grid-3">
+        <div class="card"><div class="small">1st shock</div><div class="kpi small" id="j1">—</div><div class="muted small">J</div></div>
+        <div class="card"><div class="small">2nd shock</div><div class="kpi small" id="j2">—</div><div class="muted small">J</div></div>
+        <div class="card"><div class="small">≥3rd</div><div class="kpi small" id="j3">—</div><div class="muted small">J</div></div>
+      </div>
+
+      <div class="section">Bradycardia</div>
+      <div class="card">
+        <div class="small">Atropine 0.02 mg/kg (min 0.1 mg, max 0.5 mg)</div>
+        <div class="kpi small" id="atropine">—</div><div class="muted small">mg/dose</div>
+      </div>
+    </section>
+
+    <div class="footer">
+      <div>หมายเหตุ: ใช้เพื่อช่วยคำนวณเบื้องต้น — โปรดตรวจสอบคำสั่งยา/การให้สารน้ำทุกครั้ง</div>
+      <div>Credit: <strong>Facebook ER ร่าเริง</strong></div>
+      <a href="../index.html" style="
+        display: inline-block;
+        background: #3498db;
+        color: white;
+        padding: 8px 16px;
+        border-radius: 8px;
+        text-decoration: none;
+        margin: 10px 0;
+        font-weight: bold;
+      ">← Return to Menu</a>
+    </div>
+  </div>
+
+<script>
+const DATA = {"dose": [{"section": null, "drug": null, "preparation": null, "prep_info": null, "dose_text": null, "approx": null, "interval": null, "notes": "\u0e04\u0e33\u0e19\u0e27\u0e13 IBW \u0e15\u0e32\u0e21\u0e2d\u0e32\u0e22\u0e38", "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antipyretic / analgesia", "drug": "Paracetamol syrup", "preparation": "120 mg / 5 mL", "prep_info": {"raw": "120 mg / 5 mL", "type": "syrup", "mg_per_ml": 24.0}, "dose_text": null, "approx": "10 kg = 1 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32", "interval": "prn q 6 hr", "notes": null, "model": null, "calc_min_10kg": 100.0, "calc_max_10kg": 150.0, "vol_min_10kg": 4.166666666666667, "vol_max_10kg": 6.25, "is_kg_based": false}, {"section": "Antipyretic / analgesia", "drug": "Paracetamol syrup", "preparation": "250 mg / 5 mL", "prep_info": {"raw": "250 mg / 5 mL", "type": "syrup", "mg_per_ml": 50.0}, "dose_text": "10 - 15 mkDose", "approx": "10 kg = 1/2 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32", "interval": "prn q 6 hr", "notes": null, "model": {"type": "mgkg_per_dose", "min": 10.0, "max": 15.0}, "calc_min_10kg": 100.0, "calc_max_10kg": 150.0, "vol_min_10kg": 2.0, "vol_max_10kg": 3.0, "is_kg_based": false}, {"section": "Antipyretic / analgesia", "drug": "Paracetamol kit syrup", "preparation": "60 mg / 0.6 mL", "prep_info": {"raw": "60 mg / 0.6 mL", "type": "syrup", "mg_per_ml": 100.0}, "dose_text": "q 4 - 6 hr", "approx": "1 kg = 0.1 mL", "interval": "prn q 6 hr", "notes": null, "model": null, "calc_min_10kg": 100.0, "calc_max_10kg": 150.0, "vol_min_10kg": 1.0, "vol_max_10kg": 1.5, "is_kg_based": false}, {"section": "Antipyretic / analgesia", "drug": "Paracetamol tablet", "preparation": "325 mg / tab", "prep_info": {"raw": "325 mg / tab", "type": "tablet", "mg_per_tab": 325.0}, "dose_text": "[ MAX 90 mkDay ]", "approx": "30 kg = 1 tab", "interval": "prn q 6 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 90.0, "max": 90.0, "doses_per_day": 4}, "calc_min_10kg": 100.0, "calc_max_10kg": 150.0, "vol_min_10kg": 0.3076923076923077, "vol_max_10kg": 0.46153846153846156, "is_kg_based": false}, {"section": "Antipyretic / analgesia", "drug": "Paracetamol tablet", "preparation": "500 mg / tab", "prep_info": {"raw": "500 mg / tab", "type": "tablet", "mg_per_tab": 500.0}, "dose_text": null, "approx": "25 kg = 1/2 tab", "interval": "prn q 6 hr", "notes": null, "model": null, "calc_min_10kg": 100.0, "calc_max_10kg": 150.0, "vol_min_10kg": 0.2, "vol_max_10kg": 0.3, "is_kg_based": false}, {"section": "Antipyretic / analgesia", "drug": "Ibuprofen syrup", "preparation": "100 mg / 5 mL", "prep_info": {"raw": "100 mg / 5 mL", "type": "syrup", "mg_per_ml": 20.0}, "dose_text": "5 - 10 mkDose", "approx": "10 kg = 1/2 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32", "interval": "prn q 8 hr", "notes": null, "model": {"type": "mgkg_per_dose", "min": 5.0, "max": 10.0}, "calc_min_10kg": 50.0, "calc_max_10kg": 100.0, "vol_min_10kg": 2.5, "vol_max_10kg": 5.0, "is_kg_based": false}, {"section": "Antipyretic / analgesia", "drug": "Ibuprofen tablet", "preparation": "200 mg / tab", "prep_info": {"raw": "200 mg / tab", "type": "tablet", "mg_per_tab": 200.0}, "dose_text": "q 6 - 8 hr", "approx": "20 kg = 1/2 - 1 tab", "interval": "prn q 8 hr", "notes": null, "model": null, "calc_min_10kg": 50.0, "calc_max_10kg": 100.0, "vol_min_10kg": 0.25, "vol_max_10kg": 0.5, "is_kg_based": false}, {"section": "Antipyretic / analgesia", "drug": "Ibuprofen tablet", "preparation": "400 mg / tab", "prep_info": {"raw": "400 mg / tab", "type": "tablet", "mg_per_tab": 400.0}, "dose_text": "[ MAX 40 mkDay ]", "approx": "40 kg = 1/2 - 1 tab", "interval": "prn q 8 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 40.0, "max": 40.0, "doses_per_day": 3}, "calc_min_10kg": 50.0, "calc_max_10kg": 100.0, "vol_min_10kg": 0.125, "vol_max_10kg": 0.25, "is_kg_based": false}, {"section": "Antihistamine", "drug": "Cetirizine syrup", "preparation": "5 mg / 5 mL", "prep_info": {"raw": "5 mg / 5 mL", "type": "syrup", "mg_per_ml": 1.0}, "dose_text": null, "approx": "2.5 mg q 24 hr", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antihistamine", "drug": "Cetirizine tablet", "preparation": "10 mg / tab", "prep_info": {"raw": "10 mg / tab", "type": "tablet", "mg_per_tab": 10.0}, "dose_text": null, "approx": "5 mg q 12 - 24 hr", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antihistamine", "drug": "Cetirizine tablet", "preparation": null, "prep_info": null, "dose_text": null, "approx": "10 mg q 24 hr", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antihistamine", "drug": "CPM syrup", "preparation": "2 mg / 5 mL", "prep_info": {"raw": "2 mg / 5 mL", "type": "syrup", "mg_per_ml": 0.4}, "dose_text": "0.35 mkDay", "approx": "10 kg = 1/2 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32", "interval": "q 8 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 0.35, "max": 0.35, "doses_per_day": 3}, "calc_min_10kg": 1.1666666666666667, "calc_max_10kg": null, "vol_min_10kg": 2.916666666666667, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antihistamine", "drug": "CPM tablet", "preparation": "4 mg / tab", "prep_info": {"raw": "4 mg / tab", "type": "tablet", "mg_per_tab": 4.0}, "dose_text": "q 6 - 8 hr", "approx": "25 kg = 1/2 tab", "interval": "q 8 hr", "notes": null, "model": null, "calc_min_10kg": 1.1666666666666667, "calc_max_10kg": null, "vol_min_10kg": 0.2916666666666667, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antihistamine", "drug": "CPM IV", "preparation": "10 mg / mL", "prep_info": {"type": "unknown", "raw": "10 mg / mL"}, "dose_text": "0.25 mkDose IV", "approx": null, "interval": null, "notes": null, "model": {"type": "mgkg_per_dose", "min": 0.25, "max": 0.25}, "calc_min_10kg": 2.5, "calc_max_10kg": null, "vol_min_10kg": 0.25, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antihistamine", "drug": "Hydroxyzine syrup", "preparation": "10 mg / 5 mL", "prep_info": {"raw": "10 mg / 5 mL", "type": "syrup", "mg_per_ml": 2.0}, "dose_text": "1 - 2 mkDay", "approx": "10 kg = 1/2 - 1 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32", "interval": "q 8 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 1.0, "max": 2.0, "doses_per_day": 3}, "calc_min_10kg": 3.3333333333333335, "calc_max_10kg": 6.666666666666667, "vol_min_10kg": 1.6666666666666667, "vol_max_10kg": 3.3333333333333335, "is_kg_based": false}, {"section": "Antihistamine", "drug": "Hydroxyzine tablet", "preparation": "10 mg , 25 mg / tab", "prep_info": {"raw": "10 mg , 25 mg / tab", "type": "tablet", "mg_per_tab": 25.0}, "dose_text": "q 6 - 8 hr", "approx": "10 kg = 1/2 - 1 tab", "interval": "q 8 hr", "notes": "** \u0e04\u0e34\u0e14\u0e08\u0e32\u0e01 Hydroxyzine 10 mg/tab", "model": null, "calc_min_10kg": 3.3333333333333335, "calc_max_10kg": 6.666666666666667, "vol_min_10kg": 0.33333333333333337, "vol_max_10kg": 0.6666666666666667, "is_kg_based": false}, {"section": "Mucolytic", "drug": "Bromhexine syrup", "preparation": "4 mg / 5 mL", "prep_info": {"raw": "4 mg / 5 mL", "type": "syrup", "mg_per_ml": 0.8}, "dose_text": null, "approx": "1 mg tid", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "(Bisolvon)", "drug": "Bromhexine tablet", "preparation": "8 mg / tab", "prep_info": {"raw": "8 mg / tab", "type": "tablet", "mg_per_tab": 8.0}, "dose_text": null, "approx": "4 mg tid", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "(Bisolvon)", "drug": "Bromhexine tablet", "preparation": null, "prep_info": null, "dose_text": null, "approx": "8 mg tid", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "(Bisolvon)", "drug": "Carbocysteine syrup", "preparation": "Flemex = 250 mg / 5 mL", "prep_info": {"raw": "Flemex = 250 mg / 5 mL", "type": "syrup", "mg_per_ml": 50.0}, "dose_text": null, "approx": "125 mg tid", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "(Bisolvon)", "drug": "(Flemex)", "preparation": "Flemex kids = 100 mg / 5 mL", "prep_info": {"raw": "Flemex kids = 100 mg / 5 mL", "type": "syrup", "mg_per_ml": 20.0}, "dose_text": null, "approx": "250 mg tid", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "(Bisolvon)", "drug": "(Flemex)", "preparation": null, "prep_info": null, "dose_text": null, "approx": "500 mg tid", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "(Bisolvon)", "drug": "Carbocysteine lysine", "preparation": "90 mg / mL", "prep_info": {"type": "unknown", "raw": "90 mg / mL"}, "dose_text": null, "approx": "2.5 mL bid", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "salt syrup (Fluifort)", "drug": null, "preparation": null, "prep_info": null, "dose_text": null, "approx": "20 mL od", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "salt syrup (Fluifort)", "drug": "Acetylcysteine", "preparation": "Sachet 100, 200 mg / sac", "prep_info": {"type": "unknown", "raw": "Sachet 100, 200 mg / sac"}, "dose_text": null, "approx": "1/2 - 1 sac bid / tid /", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "salt syrup (Fluifort)", "drug": "(Fluimucil)", "preparation": "Tablet 600 mg / tab", "prep_info": {"raw": "Tablet 600 mg / tab", "type": "tablet", "mg_per_tab": 600.0}, "dose_text": null, "approx": "qid pc", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antitussive", "drug": "Glyceryl guaiacolate /", "preparation": "100 mg / 5 mL", "prep_info": {"raw": "100 mg / 5 mL", "type": "syrup", "mg_per_ml": 20.0}, "dose_text": "50 - 100 mg", "approx": "1/2 - 1 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32 tid", "interval": null, "notes": null, "model": {"type": "fixed_mg_per_dose", "min": 50.0, "max": 100.0}, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antitussive", "drug": "Guaifenesin syrup", "preparation": null, "prep_info": null, "dose_text": "q 6 - 8 hr", "approx": null, "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "(GG syr)", "drug": "Levodropropizine", "preparation": "30 mg / 5 mL", "prep_info": {"raw": "30 mg / 5 mL", "type": "syrup", "mg_per_ml": 6.0}, "dose_text": "1 mkDose q 8 - 12 hr", "approx": "10 kg = 1/2 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32 bid", "interval": "q 12 hr", "notes": null, "model": {"type": "mgkg_per_dose", "min": 1.0, "max": 1.0}, "calc_min_10kg": 10.0, "calc_max_10kg": null, "vol_min_10kg": 1.6666666666666667, "vol_max_10kg": null, "is_kg_based": false}, {"section": "(GG syr)", "drug": "(Levopront)", "preparation": null, "prep_info": null, "dose_text": "[ MAX 60 mg/dose ]", "approx": null, "interval": null, "notes": null, "model": {"type": "fixed_mg_per_dose", "min": 60.0, "max": 60.0}, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Decongestant", "drug": "Oxymetazoline", "preparation": "Drop 0.025%, 0.05%", "prep_info": {"type": "unknown", "raw": "Drop 0.025%, 0.05%"}, "dose_text": null, "approx": 0.00025, "interval": null, "notes": "** \u0e43\u0e0a\u0e49\u0e19\u0e32\u0e19 3 - 5 \u0e27\u0e31\u0e19", "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Decongestant", "drug": "(Iliadin)", "preparation": "Spray 0.05%", "prep_info": {"type": "unknown", "raw": "Spray 0.05%"}, "dose_text": null, "approx": 0.0005, "interval": null, "notes": "S/E : rhinitis medicamentosa", "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Decongestant", "drug": "Pseudoephedrine", "preparation": "30 mg / 5 mL", "prep_info": {"raw": "30 mg / 5 mL", "type": "syrup", "mg_per_ml": 6.0}, "dose_text": "1 mkDose q 6 - 8 hr", "approx": null, "interval": "q 8 hr", "notes": null, "model": {"type": "mgkg_per_dose", "min": 1.0, "max": 1.0}, "calc_min_10kg": 10.0, "calc_max_10kg": null, "vol_min_10kg": 1.6666666666666667, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Decongestant", "drug": "(Maxiphed, Nasolin)", "preparation": "60 mg / tab", "prep_info": {"raw": "60 mg / tab", "type": "tablet", "mg_per_tab": 60.0}, "dose_text": null, "approx": null, "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Decongestant", "drug": "Phenylephrine Elixir", "preparation": "5 mg of phenylephrine", "prep_info": {"type": "unknown", "raw": "5 mg of phenylephrine"}, "dose_text": "0.25 mg q 6 - 8 hr", "approx": "10 kg = 1/2 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32 tid", "interval": null, "notes": null, "model": {"type": "fixed_mg_per_dose", "min": 0.25, "max": 0.25}, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Decongestant", "drug": "(Dimetapp)", "preparation": "\u0e1c\u0e2a\u0e21 BPM 2 mg / 5mL", "prep_info": {"raw": "\u0e1c\u0e2a\u0e21 BPM 2 mg / 5mL", "type": "syrup", "mg_per_ml": 0.4}, "dose_text": "BPM : 0.5 mkDay", "approx": null, "interval": null, "notes": null, "model": {"type": "mgkg_per_day", "min": 0.5, "max": 0.5, "doses_per_day": 1}, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "Montelukast", "preparation": "Granule 4 mg / sac", "prep_info": {"type": "unknown", "raw": "Granule 4 mg / sac"}, "dose_text": null, "approx": "4 mg q 24 hr", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "(Singulair, Montek)", "preparation": "Chewable 4 - 5 mg / tab", "prep_info": {"raw": "Chewable 4 - 5 mg / tab", "type": "tablet", "mg_per_tab": 5.0}, "dose_text": null, "approx": "5 mg q 24 hr", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "(Singulair, Montek)", "preparation": "Tablet 10 mg / tab", "prep_info": {"raw": "Tablet 10 mg / tab", "type": "tablet", "mg_per_tab": 10.0}, "dose_text": null, "approx": "10 mg q 24 hr", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "Salbutamol", "preparation": "Solution 5 mg / mL", "prep_info": {"type": "unknown", "raw": "Solution 5 mg / mL"}, "dose_text": "0.05 - 0.15 mkDose", "approx": "Solution 0.03 mL/kg", "interval": null, "notes": "S/E : tachycardia, hypoKalemia", "model": {"type": "mgkg_per_dose", "min": 0.05, "max": 0.15}, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": 0.3, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "(Ventolin, Asmasal)", "preparation": null, "prep_info": null, "dose_text": "neb q 20 min", "approx": "\u0e1c\u0e2a\u0e21 NSS up to 4 mL neb", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "(Ventolin, Asmasal)", "preparation": "Nebule 2.5 mg / 2.5 mL", "prep_info": {"raw": "Nebule 2.5 mg / 2.5 mL", "type": "syrup", "mg_per_ml": 1.0}, "dose_text": "* 2 - 3 doses", "approx": "NB : < 20 kg 1/2 neb", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "(Ventolin, Asmasal)", "preparation": null, "prep_info": null, "dose_text": null, "approx": "> 20 kg 1 neb", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "Ipratopium bromide", "preparation": null, "prep_info": null, "dose_text": "Dose Ipratopium Br", "approx": "Berodual NB", "interval": null, "notes": "S/E : dried secretion, antiCholinergic", "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "plus Fenoterol (Berodual)", "preparation": "500 mcg / neb (4 mL)", "prep_info": {"raw": "500 mcg / neb (4 mL)", "type": "neb", "mcg_per_neb": 500.0, "mL_per_neb": 4.0}, "dose_text": "< 20 kg 250 mcg / dose", "approx": "< 20 kg 1/2 neb", "interval": null, "notes": null, "model": {"type": "threshold_mcgdose", "threshold": 20.0, "lt_mcg": 250.0, "ge_mcg": null}, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "plus Albuterol (Combivent)", "preparation": "500 mcg / 2.5 mL / vial", "prep_info": {"type": "unknown", "raw": "500 mcg / 2.5 mL / vial"}, "dose_text": "> 20 kg 500 mcg / dose", "approx": "> 20 kg 1 neb", "interval": null, "notes": null, "model": {"type": "threshold_mcgdose", "threshold": 20.0, "lt_mcg": null, "ge_mcg": 500.0}, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "plus Albuterol (Combivent)", "preparation": null, "prep_info": null, "dose_text": "q 6 - 8 hr", "approx": "\u0e1c\u0e2a\u0e21 NSS up to 4 mL neb", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "Budesonide", "preparation": "1 mg / 2 mL / respule", "prep_info": {"raw": "1 mg / 2 mL / respule", "type": "syrup", "mg_per_ml": 0.5}, "dose_text": "Asthmatic attack", "approx": "0.5 - 1 mg q 20 min * 3 doses", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "(Pulmicort)", "preparation": null, "prep_info": null, "dose_text": "IPD , maintenance", "approx": "0.5 mg bid , MAX 2 mg / day", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "(Pulmicort)", "preparation": null, "prep_info": null, "dose_text": "Croup", "approx": "2 mg single dose", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "Terbutaline", "preparation": "0.5 mg / mL", "prep_info": {"type": "unknown", "raw": "0.5 mg / mL"}, "dose_text": "0.01 mkDose or", "approx": null, "interval": null, "notes": null, "model": {"type": "mgkg_per_dose", "min": 0.01, "max": 0.01}, "calc_min_10kg": 0.1, "calc_max_10kg": null, "vol_min_10kg": 0.2, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "(Bricanyl)", "preparation": null, "prep_info": null, "dose_text": "10 mcg / kg", "approx": null, "interval": null, "notes": null, "model": {"type": "mcgkg_per_dose", "min": 10.0, "max": 10.0}, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": true}, {"section": "Asthma", "drug": "(Bricanyl)", "preparation": null, "prep_info": null, "dose_text": "IM or SC", "approx": null, "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "(Bricanyl)", "preparation": null, "prep_info": null, "dose_text": "[ MAX 0.4 mg ]", "approx": null, "interval": null, "notes": null, "model": {"type": "fixed_mg_per_dose", "min": 0.4, "max": 0.4}, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "Adrenaline", "preparation": "1 mg / mL >> 1:1,000", "prep_info": {"type": "unknown", "raw": "1 mg / mL >> 1:1,000"}, "dose_text": "Viral croup / AW edema", "approx": "0.05 - 0.5 mL / kg NB", "interval": null, "notes": "MAX : < 4 yr 2.5 mL, > 4 yr 5 ml", "model": null, "calc_min_10kg": 0.5, "calc_max_10kg": 5.0, "vol_min_10kg": 0.5, "vol_max_10kg": 5.0, "is_kg_based": false}, {"section": "Asthma", "drug": "Adrenaline", "preparation": "1:10,000", "prep_info": {"type": "unknown", "raw": "1:10,000"}, "dose_text": "PALS", "approx": "IV/IO 0.1 mL/kg, ETT 1 mL/kg", "interval": 10, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": 1.0, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "Adrenaline", "preparation": "1:10,000", "prep_info": {"type": "unknown", "raw": "1:10,000"}, "dose_text": "NCPR", "approx": "IV/IO 0.1-0.3 mL/kg, ETT 0.5-1 mL/kg", "interval": 10, "notes": "** NCPR \u0e40\u0e1b\u0e47\u0e19 dose range \u0e40\u0e1e\u0e34\u0e48\u0e21\u0e44\u0e14\u0e49", "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": 1.0, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Asthma", "drug": "Adrenaline", "preparation": "1 mg / mL >> 1:1,000", "prep_info": {"type": "unknown", "raw": "1 mg / mL >> 1:1,000"}, "dose_text": "Anaphylaxis", "approx": "0.01 mL / kg / dose q 5 -15 min", "interval": null, "notes": "MAX : child 0.3 mL, adult 0.5 ml", "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": 0.1, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antiemetic", "drug": "Domperidone syrup", "preparation": "5 mg / 5 mL", "prep_info": {"raw": "5 mg / 5 mL", "type": "syrup", "mg_per_ml": 1.0}, "dose_text": "0.2 - 0.3 mkDose", "approx": "10 kg = 1/2 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32 tid", "interval": "q 8 hr", "notes": null, "model": {"type": "mgkg_per_dose", "min": 0.2, "max": 0.3}, "calc_min_10kg": 2.0, "calc_max_10kg": 3.0, "vol_min_10kg": 2.0, "vol_max_10kg": 3.0, "is_kg_based": false}, {"section": "Antiemetic", "drug": "(Motilium)", "preparation": null, "prep_info": null, "dose_text": "q 6 - 8 hr", "approx": null, "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antiemetic", "drug": "Domperidone tablet", "preparation": "10 mg / tab", "prep_info": {"raw": "10 mg / tab", "type": "tablet", "mg_per_tab": 10.0}, "dose_text": null, "approx": "25 kg = 1/2 tab tid", "interval": "q 8 hr", "notes": null, "model": null, "calc_min_10kg": 2.0, "calc_max_10kg": 3.0, "vol_min_10kg": 0.2, "vol_max_10kg": 0.3, "is_kg_based": false}, {"section": "Antiemetic", "drug": "Ondansetron", "preparation": "IV 4 mg / amp", "prep_info": {"raw": "IV 4 mg / amp", "type": "vial", "mg_per_vial": 4.0}, "dose_text": "0.15 - 0.3 mkDose", "approx": null, "interval": "IV single dose", "notes": null, "model": {"type": "mgkg_per_dose", "min": 0.15, "max": 0.3}, "calc_min_10kg": 1.5, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antiemetic", "drug": "Ondansetron", "preparation": "Tablet 8 mg / tab", "prep_info": {"raw": "Tablet 8 mg / tab", "type": "tablet", "mg_per_tab": 8.0}, "dose_text": "IV / PO q 8 hr", "approx": null, "interval": "q 8 hr", "notes": null, "model": null, "calc_min_10kg": 1.5, "calc_max_10kg": 3.0, "vol_min_10kg": 0.1875, "vol_max_10kg": 0.375, "is_kg_based": false}, {"section": "Antiemetic", "drug": "Metoclopramide", "preparation": "IV 10 mg / amp", "prep_info": {"raw": "IV 10 mg / amp", "type": "vial", "mg_per_vial": 10.0}, "dose_text": "0.1 mkDose", "approx": null, "interval": "IV single dose", "notes": null, "model": {"type": "mgkg_per_dose", "min": 0.1, "max": 0.1}, "calc_min_10kg": 1.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antiemetic", "drug": "(Plasil)", "preparation": "Syrup 5 mg / 5 mL", "prep_info": {"raw": "Syrup 5 mg / 5 mL", "type": "syrup", "mg_per_ml": 1.0}, "dose_text": "q 6 - 8 hr", "approx": null, "interval": "q 8 hr", "notes": null, "model": null, "calc_min_10kg": 1.0, "calc_max_10kg": null, "vol_min_10kg": 1.0, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antiemetic", "drug": "(Plasil)", "preparation": "Tablet 10 mg / tab", "prep_info": {"raw": "Tablet 10 mg / tab", "type": "tablet", "mg_per_tab": 10.0}, "dose_text": null, "approx": null, "interval": "q 8 hr", "notes": null, "model": null, "calc_min_10kg": 1.0, "calc_max_10kg": null, "vol_min_10kg": 0.1, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antiemetic", "drug": "Dimenhydrinate", "preparation": "IV 50 mg / amp", "prep_info": {"raw": "IV 50 mg / amp", "type": "vial", "mg_per_vial": 50.0}, "dose_text": "1 mkDose", "approx": null, "interval": "IV single dose", "notes": null, "model": {"type": "mgkg_per_dose", "min": 1.0, "max": 1.0}, "calc_min_10kg": 10.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antiemetic", "drug": "Dimenhydrinate", "preparation": "Tablet 50 mg / tab", "prep_info": {"raw": "Tablet 50 mg / tab", "type": "tablet", "mg_per_tab": 50.0}, "dose_text": "q 6 - 8 hr", "approx": null, "interval": "q 8 hr", "notes": null, "model": null, "calc_min_10kg": 10.0, "calc_max_10kg": null, "vol_min_10kg": 0.2, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antacid", "drug": "Omeprazole", "preparation": "IV 40 mg / amp", "prep_info": {"raw": "IV 40 mg / amp", "type": "vial", "mg_per_vial": 40.0}, "dose_text": "0.5 - 2 mkDay", "approx": "1 mkDose IV OD", "interval": null, "notes": null, "model": {"type": "mgkg_per_day", "min": 0.5, "max": 2.0, "doses_per_day": 1}, "calc_min_10kg": 10.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antacid", "drug": "Omeprazole", "preparation": "Tablet 20 mg / tab", "prep_info": {"raw": "Tablet 20 mg / tab", "type": "tablet", "mg_per_tab": 20.0}, "dose_text": "PO / IV q 12 - 24 hr", "approx": null, "interval": "q 24 hr", "notes": null, "model": null, "calc_min_10kg": 5.0, "calc_max_10kg": 20.0, "vol_min_10kg": 0.25, "vol_max_10kg": 1.0, "is_kg_based": false}, {"section": "Antacid", "drug": "Ranitidine", "preparation": "IV 50 mg / amp", "prep_info": {"raw": "IV 50 mg / amp", "type": "vial", "mg_per_vial": 50.0}, "dose_text": "2 - 4 mkDay", "approx": "1 mkDose IV / PO q 12 hr", "interval": "q 12 hr", "notes": "MAX : 50 mg / dose", "model": {"type": "mgkg_per_day", "min": 2.0, "max": 4.0, "doses_per_day": 2}, "calc_min_10kg": 10.0, "calc_max_10kg": 20.0, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antacid", "drug": "Ranitidine", "preparation": "Tablet 150 mg / tab", "prep_info": {"raw": "Tablet 150 mg / tab", "type": "tablet", "mg_per_tab": 150.0}, "dose_text": "PO q 12 hr, IV q 8 hr", "approx": null, "interval": "q 12 hr", "notes": "MAX : 300 mg / day", "model": null, "calc_min_10kg": 10.0, "calc_max_10kg": 20.0, "vol_min_10kg": 0.06666666666666667, "vol_max_10kg": 0.13333333333333333, "is_kg_based": false}, {"section": "Antacid", "drug": "Fomotidine", "preparation": "20 mg / tab", "prep_info": {"raw": "20 mg / tab", "type": "tablet", "mg_per_tab": 20.0}, "dose_text": "0.5 mkDose", "approx": null, "interval": "q 12 - 24 hr", "notes": null, "model": {"type": "mgkg_per_dose", "min": 0.5, "max": 0.5}, "calc_min_10kg": 5.0, "calc_max_10kg": null, "vol_min_10kg": 0.25, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antacid", "drug": "Fomotidine", "preparation": null, "prep_info": null, "dose_text": "PO q 12 - 24 hr", "approx": null, "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antacid", "drug": "Alum milk", "preparation": "240 mL / bottle", "prep_info": {"type": "unknown", "raw": "240 mL / bottle"}, "dose_text": "0.5 - 1 mL / kg / dose", "approx": "0.5 mL / kg tid pc", "interval": "q 12 hr", "notes": "MAX : 30 mL / dose", "model": {"type": "mlkg_per_dose", "min": 0.5, "max": 1.0}, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": 5.0, "vol_max_10kg": 10.0, "is_kg_based": true}, {"section": "Antacid", "drug": "(Aluminium Magnesium Hydroxide)", "preparation": null, "prep_info": null, "dose_text": "q 6 - 8 hr", "approx": null, "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antacid", "drug": "Simethicone", "preparation": "Drop 40 mg / 0.6 mL", "prep_info": {"raw": "Drop 40 mg / 0.6 mL", "type": "syrup", "mg_per_ml": 66.66666666666667}, "dose_text": null, "approx": "20 mg tid", "interval": "q 8 hr", "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": 0.3, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antacid", "drug": "(Air-X)", "preparation": "Tablet 80 mg / tab", "prep_info": {"raw": "Tablet 80 mg / tab", "type": "tablet", "mg_per_tab": 80.0}, "dose_text": null, "approx": "40 mg tid", "interval": "q 8 hr", "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": 0.6, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antacid", "drug": "(Air-X)", "preparation": null, "prep_info": null, "dose_text": null, "approx": "40 - 80 mg tid", "interval": "q 8 hr", "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": 0.6, "vol_max_10kg": 1.2, "is_kg_based": false}, {"section": "Laxatives", "drug": "Lactulose", "preparation": "10 mg / 5 mL", "prep_info": {"raw": "10 mg / 5 mL", "type": "syrup", "mg_per_ml": 2.0}, "dose_text": "1 - 3 mkDay", "approx": "1 - 3 mL / kg hs", "interval": "q 24 hr / hs", "notes": "\u0e43\u0e0a\u0e49\u0e43\u0e19\u0e40\u0e14\u0e47\u0e01\u0e2d\u0e32\u0e22\u0e38 > 1 \u0e40\u0e14\u0e37\u0e2d\u0e19", "model": {"type": "mgkg_per_day", "min": 1.0, "max": 3.0, "doses_per_day": 1}, "calc_min_10kg": 10.0, "calc_max_10kg": 30.0, "vol_min_10kg": 5.0, "vol_max_10kg": 15.0, "is_kg_based": false}, {"section": "Laxatives", "drug": "(Hepalac, Duphalac)", "preparation": null, "prep_info": null, "dose_text": "q 12 - 24 hr", "approx": null, "interval": null, "notes": "MAX : 60 mL / dose", "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Milk of Magnesia", "drug": null, "preparation": null, "prep_info": null, "dose_text": null, "approx": "5 - 15 mL od", "interval": "or bid", "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Milk of Magnesia", "drug": null, "preparation": null, "prep_info": null, "dose_text": null, "approx": "15 - 30 mL od", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Milk of Magnesia", "drug": null, "preparation": null, "prep_info": null, "dose_text": null, "approx": "30 - 60 mL od", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Steroid", "drug": "Hydrocortisone", "preparation": "100 mg / vial", "prep_info": {"raw": "100 mg / vial", "type": "vial", "mg_per_vial": 100.0}, "dose_text": "5 mkDose", "approx": null, "interval": "q 6 hr", "notes": null, "model": {"type": "mgkg_per_dose", "min": 5.0, "max": 5.0}, "calc_min_10kg": 50.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Steroid", "drug": "Hydrocortisone", "preparation": null, "prep_info": null, "dose_text": "[ MAX 250 mg / dose ]", "approx": null, "interval": null, "notes": null, "model": {"type": "fixed_mg_per_dose", "min": 250.0, "max": 250.0}, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Steroid", "drug": "Dexamethasone", "preparation": "5 mg / vial", "prep_info": {"raw": "5 mg / vial", "type": "vial", "mg_per_vial": 5.0}, "dose_text": "0.15 - 0.6 mkDose", "approx": null, "interval": null, "notes": null, "model": {"type": "mgkg_per_dose", "min": 0.15, "max": 0.6}, "calc_min_10kg": 1.5, "calc_max_10kg": 6.0, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Steroid", "drug": "Dexamethasone", "preparation": null, "prep_info": null, "dose_text": "[ MAX 10 mg / dose ]", "approx": null, "interval": null, "notes": null, "model": {"type": "fixed_mg_per_dose", "min": 10.0, "max": 10.0}, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Steroid", "drug": "Prednisolone", "preparation": "5 mg / tab", "prep_info": {"raw": "5 mg / tab", "type": "tablet", "mg_per_tab": 5.0}, "dose_text": "1 - 2 mkDay", "approx": null, "interval": "q 12 hr", "notes": "** \u0e1e\u0e37\u0e49\u0e19\u0e41\u0e14\u0e07 = \u0e40\u0e01\u0e34\u0e19 max dose", "model": {"type": "mgkg_per_day", "min": 1.0, "max": 2.0, "doses_per_day": 2}, "calc_min_10kg": 5.0, "calc_max_10kg": 10.0, "vol_min_10kg": 1.0, "vol_max_10kg": 2.0, "is_kg_based": false}, {"section": "Steroid", "drug": "Prednisolone", "preparation": null, "prep_info": null, "dose_text": "[ MAX 60 mg / day ]", "approx": null, "interval": null, "notes": null, "model": {"type": "fixed_mg_per_dose", "min": 60.0, "max": 60.0}, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Anti epileptic drugs", "drug": "Diazepam", "preparation": "10 mg / 2 mL", "prep_info": {"raw": "10 mg / 2 mL", "type": "syrup", "mg_per_ml": 5.0}, "dose_text": "IV / PO", "approx": "0.3 mg / kg / dose", "interval": null, "notes": null, "model": null, "calc_min_10kg": 3.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Anti epileptic drugs", "drug": "Diazepam", "preparation": "2 mg , 5 mg / tab", "prep_info": {"raw": "2 mg , 5 mg / tab", "type": "tablet", "mg_per_tab": 5.0}, "dose_text": "Rectal suppo", "approx": "0.5 mg / kg / dose", "interval": null, "notes": null, "model": null, "calc_min_10kg": 5.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Anti epileptic drugs", "drug": "Midazolam", "preparation": "5 mg / mL", "prep_info": {"type": "unknown", "raw": "5 mg / mL"}, "dose_text": "IV / IM", "approx": "0.1 - 0.15 mg / kg / dose", "interval": null, "notes": null, "model": null, "calc_min_10kg": 1.0, "calc_max_10kg": 1.5, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Anti epileptic drugs", "drug": "Phenobarbital", "preparation": "200 mg / mL", "prep_info": {"type": "unknown", "raw": "200 mg / mL"}, "dose_text": "Loading", "approx": "20 mkDose", "interval": null, "notes": null, "model": null, "calc_min_10kg": 200.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Anti epileptic drugs", "drug": "Phenobarbital", "preparation": "30 mg , 60 mg / tab", "prep_info": {"raw": "30 mg , 60 mg / tab", "type": "tablet", "mg_per_tab": 60.0}, "dose_text": "Maintenance", "approx": "4 - 6 mkDay q 12 hr", "interval": "q 12 hr", "notes": "MAX : 1000 mg", "model": null, "calc_min_10kg": 20.0, "calc_max_10kg": 30.0, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Anti epileptic drugs", "drug": "Phenytoin", "preparation": "250 mg / 5 mL", "prep_info": {"raw": "250 mg / 5 mL", "type": "syrup", "mg_per_ml": 50.0}, "dose_text": "Loading", "approx": "20 mkDose", "interval": null, "notes": null, "model": null, "calc_min_10kg": 200.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Anti epileptic drugs", "drug": "Phenytoin", "preparation": "100 mg / cap", "prep_info": {"raw": "100 mg / cap", "type": "capsule", "mg_per_cap": 100.0}, "dose_text": "Maintenance", "approx": "5 - 8 mkDay q 8 - 12 hr", "interval": "q 8 hr", "notes": "MAX : 1500 mg / day", "model": null, "calc_min_10kg": 16.666666666666668, "calc_max_10kg": 26.666666666666668, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Anti epileptic drugs", "drug": "Sodium valproate", "preparation": "100 mg / mL", "prep_info": {"type": "unknown", "raw": "100 mg / mL"}, "dose_text": "Loading", "approx": "20 - 40 mkDose", "interval": null, "notes": null, "model": null, "calc_min_10kg": 200.0, "calc_max_10kg": 400.0, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Anti epileptic drugs", "drug": "Sodium valproate", "preparation": "200 mg / tab", "prep_info": {"raw": "200 mg / tab", "type": "tablet", "mg_per_tab": 200.0}, "dose_text": "Maintenance", "approx": "15 - 60 mkDay q 8 - 12 hr", "interval": "q 8 hr", "notes": "MAX : 60 mkDay", "model": null, "calc_min_10kg": 50.0, "calc_max_10kg": 200.0, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Anti epileptic drugs", "drug": "Levetiracetam", "preparation": "100 mg / mL", "prep_info": {"type": "unknown", "raw": "100 mg / mL"}, "dose_text": "Loading", "approx": "20 - 40 mkDose", "interval": null, "notes": null, "model": null, "calc_min_10kg": 200.0, "calc_max_10kg": 400.0, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Anti epileptic drugs", "drug": "Levetiracetam", "preparation": "250 mg , 500 mg / tab", "prep_info": {"raw": "250 mg , 500 mg / tab", "type": "tablet", "mg_per_tab": 500.0}, "dose_text": "Maintenance", "approx": "20 - 80 mkDay q 12 hr", "interval": "q 12 hr", "notes": "MAX : 60 mkDay", "model": null, "calc_min_10kg": 100.0, "calc_max_10kg": 400.0, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Procedural sedation", "drug": "Chloral hydrate", "preparation": "250 mg / 5 mL", "prep_info": {"raw": "250 mg / 5 mL", "type": "syrup", "mg_per_ml": 50.0}, "dose_text": "25 - 75 mkDose", "approx": "1 mL / kg \u0e01\u0e48\u0e2d\u0e19\u0e17\u0e33\u0e2b\u0e31\u0e15\u0e16\u0e01\u0e32\u0e23", "interval": null, "notes": null, "model": {"type": "mgkg_per_dose", "min": 25.0, "max": 75.0}, "calc_min_10kg": 250.0, "calc_max_10kg": 750.0, "vol_min_10kg": 5.0, "vol_max_10kg": 15.0, "is_kg_based": false}, {"section": "Procedural sedation", "drug": "Chloral hydrate", "preparation": "500 mg / 5 mL", "prep_info": {"raw": "500 mg / 5 mL", "type": "syrup", "mg_per_ml": 100.0}, "dose_text": "[ MAX 0.5 - 2 gm / dose ]", "approx": "\u0e43\u0e0a\u0e49\u0e02\u0e19\u0e32\u0e14 250 mg / 5 mL", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Procedural sedation", "drug": "Midazolam", "preparation": "5 mg / ml", "prep_info": {"type": "unknown", "raw": "5 mg / ml"}, "dose_text": "IV", "approx": "0.05 - 0.1 mg / kg", "interval": null, "notes": null, "model": null, "calc_min_10kg": 0.5, "calc_max_10kg": 1.0, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Procedural sedation", "drug": "Midazolam", "preparation": null, "prep_info": null, "dose_text": null, "approx": "repeat 0.05 mg / kg q 2 min", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Procedural sedation", "drug": "Midazolam", "preparation": null, "prep_info": null, "dose_text": "IM", "approx": "0.1 mg / kg", "interval": null, "notes": null, "model": null, "calc_min_10kg": 1.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Procedural sedation", "drug": "Fentanyl", "preparation": "50 mcg / mL", "prep_info": {"type": "unknown", "raw": "50 mcg / mL"}, "dose_text": "IV", "approx": "0.5 - 1.5 mcg / kg", "interval": null, "notes": null, "model": null, "calc_min_10kg": 5.0, "calc_max_10kg": 15.0, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Procedural sedation", "drug": "Fentanyl", "preparation": null, "prep_info": null, "dose_text": null, "approx": "up to 5 mcg / kg / dose", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Procedural sedation", "drug": "Propofol", "preparation": "10 mg / mL", "prep_info": {"type": "unknown", "raw": "10 mg / mL"}, "dose_text": "IV", "approx": "1 mg / kg", "interval": null, "notes": null, "model": null, "calc_min_10kg": 10.0, "calc_max_10kg": null, "vol_min_10kg": 1.0, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Procedural sedation", "drug": "Propofol", "preparation": null, "prep_info": null, "dose_text": null, "approx": "repeat 0.5 mg / kg q 3 - 5 min", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Procedural sedation", "drug": "Ketamine", "preparation": "50 mg / mL", "prep_info": {"type": "unknown", "raw": "50 mg / mL"}, "dose_text": "IV", "approx": "1 - 1.5 mg / kg", "interval": null, "notes": null, "model": null, "calc_min_10kg": 10.0, "calc_max_10kg": 15.0, "vol_min_10kg": 0.2, "vol_max_10kg": 0.3, "is_kg_based": false}, {"section": "Procedural sedation", "drug": "Ketamine", "preparation": null, "prep_info": null, "dose_text": "IM", "approx": "2 - 5 mg / kg", "interval": null, "notes": null, "model": null, "calc_min_10kg": 20.0, "calc_max_10kg": 50.0, "vol_min_10kg": 0.4, "vol_max_10kg": 1.0, "is_kg_based": false}], "atb": [{"section": null, "drug": null, "preparation": null, "prep_info": null, "dose_text": null, "approx": null, "interval": null, "notes": "\u0e04\u0e33\u0e19\u0e27\u0e13 IBW \u0e15\u0e32\u0e21\u0e2d\u0e32\u0e22\u0e38", "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Penicillins", "drug": "Penicillin G", "preparation": "1 mU, 5 mU / vial", "prep_info": {"type": "unknown", "raw": "1 mU, 5 mU / vial"}, "dose_text": "100,000 - 250,000 u/kg/day", "approx": null, "interval": "q 6 hr", "notes": null, "model": {"type": "unitskg_per_day", "min": 100000.0, "max": 250000.0, "doses_per_day": 4}, "calc_min_10kg": 0.25, "calc_max_10kg": 0.625, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": true}, {"section": "Penicillins", "drug": "Penicillin G", "preparation": null, "prep_info": null, "dose_text": "250,000 - 450,000 u/kg/day", "approx": null, "interval": "q 4 hr", "notes": "MAX : 24 mU / day", "model": {"type": "unitskg_per_day", "min": 250000.0, "max": 450000.0, "doses_per_day": 6}, "calc_min_10kg": 0.4166666666666667, "calc_max_10kg": 0.75, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": true}, {"section": "Penicillins", "drug": "Penicillin V", "preparation": "125 mg / 5 mL", "prep_info": {"raw": "125 mg / 5 mL", "type": "syrup", "mg_per_ml": 25.0}, "dose_text": "25 - 75 mkDay", "approx": null, "interval": "q 8 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 25.0, "max": 75.0, "doses_per_day": 3}, "calc_min_10kg": 83.33333333333333, "calc_max_10kg": 250.0, "vol_min_10kg": 3.333333333333333, "vol_max_10kg": 10.0, "is_kg_based": false}, {"section": "Penicillins", "drug": "Penicillin V", "preparation": "250 mg / tab", "prep_info": {"raw": "250 mg / tab", "type": "tablet", "mg_per_tab": 250.0}, "dose_text": "q 6 - 8 hr", "approx": null, "interval": "q 8 hr", "notes": "MAX : 2 gm / day", "model": null, "calc_min_10kg": 83.33333333333333, "calc_max_10kg": 250.0, "vol_min_10kg": 0.3333333333333333, "vol_max_10kg": 1.0, "is_kg_based": false}, {"section": "Penicillins", "drug": "Cloxacillin", "preparation": "0.5 gm, 1 gm / amp", "prep_info": {"type": "unknown", "raw": "0.5 gm, 1 gm / amp"}, "dose_text": "50 - 100 mkDay", "approx": null, "interval": "q 6 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 50.0, "max": 100.0, "doses_per_day": 4}, "calc_min_10kg": 125.0, "calc_max_10kg": 250.0, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Penicillins", "drug": "Cloxacillin", "preparation": "125 mg / 5 mL", "prep_info": {"raw": "125 mg / 5 mL", "type": "syrup", "mg_per_ml": 25.0}, "dose_text": "q 6 hr", "approx": null, "interval": "q 6 hr", "notes": null, "model": null, "calc_min_10kg": 125.0, "calc_max_10kg": 250.0, "vol_min_10kg": 5.0, "vol_max_10kg": 10.0, "is_kg_based": false}, {"section": "Penicillins", "drug": "Cloxacillin", "preparation": "250 mg, 500 mg / cap", "prep_info": {"raw": "250 mg, 500 mg / cap", "type": "capsule", "mg_per_cap": 500.0}, "dose_text": null, "approx": "\u0e43\u0e0a\u0e49\u0e02\u0e19\u0e32\u0e14 250 mg / cap", "interval": "q 6 hr", "notes": "MAX : 4 gm / day", "model": null, "calc_min_10kg": 125.0, "calc_max_10kg": 250.0, "vol_min_10kg": 0.5, "vol_max_10kg": 1.0, "is_kg_based": false}, {"section": "Penicillins", "drug": "Dicloxacillin", "preparation": "62.5 mg / 5 mL", "prep_info": {"raw": "62.5 mg / 5 mL", "type": "syrup", "mg_per_ml": 12.5}, "dose_text": "12.5 - 50 mkDay", "approx": null, "interval": "q 6 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 12.5, "max": 50.0, "doses_per_day": 4}, "calc_min_10kg": 31.25, "calc_max_10kg": 125.0, "vol_min_10kg": 2.5, "vol_max_10kg": 10.0, "is_kg_based": false}, {"section": "Penicillins", "drug": "Dicloxacillin", "preparation": "250 mg, 500 mg / cap", "prep_info": {"raw": "250 mg, 500 mg / cap", "type": "capsule", "mg_per_cap": 500.0}, "dose_text": "q 6 hr", "approx": "\u0e43\u0e0a\u0e49\u0e02\u0e19\u0e32\u0e14 250 mg / cap", "interval": "q 6 hr", "notes": "MAX : 2 gm / day", "model": null, "calc_min_10kg": 31.25, "calc_max_10kg": 125.0, "vol_min_10kg": 0.125, "vol_max_10kg": 0.5, "is_kg_based": false}, {"section": "Penicillins", "drug": "Dicloxacillin", "preparation": null, "prep_info": null, "dose_text": null, "approx": "10 kg = 1 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Penicillins", "drug": "Amoxicillin", "preparation": "125 mg, 250 mg / 5 mL", "prep_info": {"raw": "125 mg, 250 mg / 5 mL", "type": "syrup", "mg_per_ml": 50.0}, "dose_text": "40 - 90 mkDay", "approx": "\u0e43\u0e0a\u0e49\u0e02\u0e19\u0e32\u0e14 250 mg / 5 mL", "interval": "q 12 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 40.0, "max": 90.0, "doses_per_day": 2}, "calc_min_10kg": 200.0, "calc_max_10kg": 450.0, "vol_min_10kg": 4.0, "vol_max_10kg": 9.0, "is_kg_based": false}, {"section": "Penicillins", "drug": "Amoxicillin", "preparation": "250 mg, 500 mg / cap", "prep_info": {"raw": "250 mg, 500 mg / cap", "type": "capsule", "mg_per_cap": 500.0}, "dose_text": "q 8 - 12 hr", "approx": "\u0e43\u0e0a\u0e49\u0e02\u0e19\u0e32\u0e14 500 mg / cap", "interval": "q 12 hr", "notes": "MAX : 4 gm / day", "model": null, "calc_min_10kg": 200.0, "calc_max_10kg": 450.0, "vol_min_10kg": 0.4, "vol_max_10kg": 0.9, "is_kg_based": false}, {"section": "Penicillins", "drug": "Amoxicillin", "preparation": null, "prep_info": null, "dose_text": null, "approx": "10 kg = 1 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Penicillins", "drug": "Amoxicillin /", "preparation": "1.2 gm IV", "prep_info": {"type": "unknown", "raw": "1.2 gm IV"}, "dose_text": "30 - 90 mkDay of Amoxicillin", "approx": null, "interval": "q 12 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 30.0, "max": 90.0, "doses_per_day": 2}, "calc_min_10kg": 150.0, "calc_max_10kg": 450.0, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Penicillins", "drug": "Clavulanic acid", "preparation": "228 mg, 457 mg / 5 mL", "prep_info": {"raw": "228 mg, 457 mg / 5 mL", "type": "syrup", "mg_per_ml": 91.4}, "dose_text": "q 8 - 12 hr", "approx": "\u0e43\u0e0a\u0e49\u0e02\u0e19\u0e32\u0e14 400/57 mg / 5 mL", "interval": "q 12 hr", "notes": null, "model": null, "calc_min_10kg": 150.0, "calc_max_10kg": 450.0, "vol_min_10kg": 1.875, "vol_max_10kg": 5.625, "is_kg_based": false}, {"section": "Penicillins", "drug": "(Augmentin)", "preparation": "625 mg, 1000 mg / tab", "prep_info": {"raw": "625 mg, 1000 mg / tab", "type": "tablet", "mg_per_tab": 1000.0}, "dose_text": null, "approx": "\u0e43\u0e0a\u0e49\u0e02\u0e19\u0e32\u0e14 875/125 mg / tab", "interval": "q 12 hr", "notes": "MAX : 4 gm of Amoxicillin / day", "model": null, "calc_min_10kg": 150.0, "calc_max_10kg": 450.0, "vol_min_10kg": 0.17142857142857143, "vol_max_10kg": 0.5142857142857142, "is_kg_based": false}, {"section": "Penicillins", "drug": "(Augmentin)", "preparation": null, "prep_info": null, "dose_text": null, "approx": "10 kg = 1/2 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Penicillins", "drug": "Ampicillin", "preparation": "500 mg, 1000 mg / vial", "prep_info": {"raw": "500 mg, 1000 mg / vial", "type": "vial", "mg_per_vial": 1000.0}, "dose_text": "100 - 200 mkDay", "approx": null, "interval": "q 6 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 100.0, "max": 200.0, "doses_per_day": 4}, "calc_min_10kg": 250.0, "calc_max_10kg": 500.0, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Penicillins", "drug": "Ampicillin", "preparation": null, "prep_info": null, "dose_text": "q 6 hr", "approx": null, "interval": "q 6 hr", "notes": "MAX : 12 gm / day", "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "Cefazolin (1st gen)", "preparation": "1000 mg / vial", "prep_info": {"raw": "1000 mg / vial", "type": "vial", "mg_per_vial": 1000.0}, "dose_text": "50 - 100 mkDay", "approx": null, "interval": "q 8 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 50.0, "max": 100.0, "doses_per_day": 3}, "calc_min_10kg": 166.66666666666666, "calc_max_10kg": 333.3333333333333, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "Cefazolin (1st gen)", "preparation": null, "prep_info": null, "dose_text": "q 6 - 8 hr", "approx": null, "interval": null, "notes": "MAX : 6 gm / day", "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "Cephalexin (1st gen)", "preparation": "125 mg / 5 mL", "prep_info": {"raw": "125 mg / 5 mL", "type": "syrup", "mg_per_ml": 25.0}, "dose_text": "25 - 100 mkDay", "approx": null, "interval": "q 6 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 25.0, "max": 100.0, "doses_per_day": 4}, "calc_min_10kg": 62.5, "calc_max_10kg": 250.0, "vol_min_10kg": 2.5, "vol_max_10kg": 10.0, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "Cephalexin (1st gen)", "preparation": "250 mg, 500 mg / cap", "prep_info": {"raw": "250 mg, 500 mg / cap", "type": "capsule", "mg_per_cap": 500.0}, "dose_text": "q 6 - 8 hr", "approx": "\u0e43\u0e0a\u0e49\u0e02\u0e19\u0e32\u0e14 250 mg / cap", "interval": "q 6 hr", "notes": "MAX : 4 gm / day", "model": null, "calc_min_10kg": 62.5, "calc_max_10kg": 250.0, "vol_min_10kg": 0.25, "vol_max_10kg": 1.0, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "Cephalexin (1st gen)", "preparation": null, "prep_info": null, "dose_text": null, "approx": "10 kg = 1 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "Cefaclor (2nd gen)", "preparation": "125 mg, 250 mg / 5 mL", "prep_info": {"raw": "125 mg, 250 mg / 5 mL", "type": "syrup", "mg_per_ml": 50.0}, "dose_text": "20 - 40 mkDay", "approx": "\u0e43\u0e0a\u0e49\u0e02\u0e19\u0e32\u0e14 250 mg / 5 mL", "interval": "q 12 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 20.0, "max": 40.0, "doses_per_day": 2}, "calc_min_10kg": 100.0, "calc_max_10kg": 200.0, "vol_min_10kg": 2.0, "vol_max_10kg": 4.0, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "Cefaclor (2nd gen)", "preparation": "375 mg / tab", "prep_info": {"raw": "375 mg / tab", "type": "tablet", "mg_per_tab": 375.0}, "dose_text": "q 8 - 12 hr", "approx": null, "interval": "q 12 hr", "notes": "MAX : 2 gm / day", "model": null, "calc_min_10kg": 100.0, "calc_max_10kg": 200.0, "vol_min_10kg": 0.26666666666666666, "vol_max_10kg": 0.5333333333333333, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "Cefaclor (2nd gen)", "preparation": null, "prep_info": null, "dose_text": null, "approx": "10 kg = 1/2 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "Ceftriaxone (3rd gen)", "preparation": "500 mg, 1000 mg / vial", "prep_info": {"raw": "500 mg, 1000 mg / vial", "type": "vial", "mg_per_vial": 1000.0}, "dose_text": "50 - 75 mkDay", "approx": null, "interval": "q 24 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 50.0, "max": 75.0, "doses_per_day": 1}, "calc_min_10kg": 500.0, "calc_max_10kg": 750.0, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "Ceftriaxone (3rd gen)", "preparation": null, "prep_info": null, "dose_text": "q 12 - 24 hr", "approx": null, "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "Ceftriaxone (3rd gen)", "preparation": null, "prep_info": null, "dose_text": "If CNS = 100 mkDay", "approx": null, "interval": null, "notes": "MAX : 4 gm / day", "model": {"type": "mgkg_per_day", "min": 100.0, "max": 100.0, "doses_per_day": 1}, "calc_min_10kg": null, "calc_max_10kg": 1000.0, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "Cefotaxime (3rd gen)", "preparation": "500 mg, 1000 mg / vial", "prep_info": {"raw": "500 mg, 1000 mg / vial", "type": "vial", "mg_per_vial": 1000.0}, "dose_text": "100 - 200 mkDay", "approx": null, "interval": "q 8 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 100.0, "max": 200.0, "doses_per_day": 3}, "calc_min_10kg": 333.3333333333333, "calc_max_10kg": 666.6666666666666, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "Cefotaxime (3rd gen)", "preparation": null, "prep_info": null, "dose_text": "q 6 - 8 hr", "approx": null, "interval": null, "notes": "MAX : 12 gm / day", "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "Ceftazidime (3rd gen)", "preparation": "500 mg, 1000 mg,", "prep_info": {"type": "unknown", "raw": "500 mg, 1000 mg,"}, "dose_text": "100 - 150 mkDay", "approx": null, "interval": "q 8 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 100.0, "max": 150.0, "doses_per_day": 3}, "calc_min_10kg": 333.3333333333333, "calc_max_10kg": 500.0, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "Ceftazidime (3rd gen)", "preparation": "2000 mg / vial", "prep_info": {"raw": "2000 mg / vial", "type": "vial", "mg_per_vial": 2000.0}, "dose_text": "q 8 hr", "approx": null, "interval": null, "notes": "MAX : 6 gm / day", "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "Cefdinir (3rd gen)", "preparation": "125 mg / 5 mL", "prep_info": {"raw": "125 mg / 5 mL", "type": "syrup", "mg_per_ml": 25.0}, "dose_text": "14 mkDay", "approx": null, "interval": "q 12 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 14.0, "max": 14.0, "doses_per_day": 2}, "calc_min_10kg": 70.0, "calc_max_10kg": null, "vol_min_10kg": 2.8, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "(Omnicef)", "preparation": "300 mg / cap", "prep_info": {"raw": "300 mg / cap", "type": "capsule", "mg_per_cap": 300.0}, "dose_text": "q 12 - 24 hr", "approx": null, "interval": "q 12 hr", "notes": "MAX : 600 mg / day", "model": null, "calc_min_10kg": 70.0, "calc_max_10kg": null, "vol_min_10kg": 0.23333333333333334, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "Cefixime (3rd gen)", "preparation": "100 mg / 5 mL", "prep_info": {"raw": "100 mg / 5 mL", "type": "syrup", "mg_per_ml": 20.0}, "dose_text": "8 mkDay", "approx": null, "interval": "q 12 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 8.0, "max": 8.0, "doses_per_day": 2}, "calc_min_10kg": 40.0, "calc_max_10kg": null, "vol_min_10kg": 2.0, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Cephalosporins", "drug": "(Cefspan)", "preparation": "100 mg / cap", "prep_info": {"raw": "100 mg / cap", "type": "capsule", "mg_per_cap": 100.0}, "dose_text": "q 12 - 24 hr", "approx": null, "interval": "q 12 hr", "notes": "MAX : 400 mg / day", "model": null, "calc_min_10kg": 40.0, "calc_max_10kg": null, "vol_min_10kg": 0.4, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Macrolides", "drug": "Erythromycin", "preparation": "200 mg / 5 mL", "prep_info": {"raw": "200 mg / 5 mL", "type": "syrup", "mg_per_ml": 40.0}, "dose_text": "30 - 50 mkDay", "approx": "10 kg = 1/2 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32", "interval": "q 6 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 30.0, "max": 50.0, "doses_per_day": 4}, "calc_min_10kg": 75.0, "calc_max_10kg": 125.0, "vol_min_10kg": 1.875, "vol_max_10kg": 3.125, "is_kg_based": false}, {"section": "Macrolides", "drug": "Erythromycin", "preparation": "250 mg / cap", "prep_info": {"raw": "250 mg / cap", "type": "capsule", "mg_per_cap": 250.0}, "dose_text": "q 6 - 8 hr", "approx": null, "interval": "q 6 hr", "notes": "MAX : 4 gm / day", "model": null, "calc_min_10kg": 75.0, "calc_max_10kg": 125.0, "vol_min_10kg": 0.3, "vol_max_10kg": 0.5, "is_kg_based": false}, {"section": "Macrolides", "drug": "Azithromycin", "preparation": "200 mg / 5 mL", "prep_info": {"raw": "200 mg / 5 mL", "type": "syrup", "mg_per_ml": 40.0}, "dose_text": "10 - 15 mkDay", "approx": "10 kg = 1/2 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32", "interval": "q 24 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 10.0, "max": 15.0, "doses_per_day": 1}, "calc_min_10kg": 100.0, "calc_max_10kg": 150.0, "vol_min_10kg": 2.5, "vol_max_10kg": 3.75, "is_kg_based": false}, {"section": "Macrolides", "drug": "Azithromycin", "preparation": "250 mg / cap", "prep_info": {"raw": "250 mg / cap", "type": "capsule", "mg_per_cap": 250.0}, "dose_text": "q 24 hr", "approx": null, "interval": "q 24 hr", "notes": "MAX : 1 gm / day", "model": null, "calc_min_10kg": 100.0, "calc_max_10kg": 150.0, "vol_min_10kg": 0.4, "vol_max_10kg": 0.6, "is_kg_based": false}, {"section": "Macrolides", "drug": "Clarithromycin", "preparation": "125 mg / 5 mL", "prep_info": {"raw": "125 mg / 5 mL", "type": "syrup", "mg_per_ml": 25.0}, "dose_text": "15 mkDay", "approx": null, "interval": "q 12 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 15.0, "max": 15.0, "doses_per_day": 2}, "calc_min_10kg": 75.0, "calc_max_10kg": null, "vol_min_10kg": 3.0, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Macrolides", "drug": "Clarithromycin", "preparation": "250 mg, 500 mg / tab", "prep_info": {"raw": "250 mg, 500 mg / tab", "type": "tablet", "mg_per_tab": 500.0}, "dose_text": "q 12 hr", "approx": "\u0e43\u0e0a\u0e49\u0e02\u0e19\u0e32\u0e14 250 mg / tab", "interval": "q 12 hr", "notes": "MAX : 1 gm / day", "model": null, "calc_min_10kg": 75.0, "calc_max_10kg": null, "vol_min_10kg": 0.3, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Licosamides", "drug": "Clindamycin", "preparation": "600 mg / vial", "prep_info": {"raw": "600 mg / vial", "type": "vial", "mg_per_vial": 600.0}, "dose_text": "20 - 40 mkDay", "approx": null, "interval": "q 8 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 20.0, "max": 40.0, "doses_per_day": 3}, "calc_min_10kg": 66.66666666666667, "calc_max_10kg": 133.33333333333334, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Licosamides", "drug": "Clindamycin", "preparation": "150 mg, 300 mg / cap", "prep_info": {"raw": "150 mg, 300 mg / cap", "type": "capsule", "mg_per_cap": 300.0}, "dose_text": "q 6 - 8 hr", "approx": null, "interval": "q 8 hr", "notes": "MAX : 2.7 gm IV, 1.8 gm PO / day", "model": null, "calc_min_10kg": 66.66666666666667, "calc_max_10kg": 133.33333333333334, "vol_min_10kg": 0.22222222222222224, "vol_max_10kg": 0.4444444444444445, "is_kg_based": false}, {"section": "Sulfonamides", "drug": "Co-trimoxazole >> TMP/SMX", "preparation": "40/200 mg / 5 mL", "prep_info": {"raw": "40/200 mg / 5 mL", "type": "syrup", "mg_per_ml": 40.0}, "dose_text": "8 - 12 mkDay of TMP", "approx": "10 kg = 1 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32", "interval": "q 12 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 8.0, "max": 12.0, "doses_per_day": 2}, "calc_min_10kg": 40.0, "calc_max_10kg": 60.0, "vol_min_10kg": 5.0, "vol_max_10kg": 7.5, "is_kg_based": false}, {"section": "Sulfonamides", "drug": "(Bactrim)", "preparation": "80/400 mg / tab", "prep_info": {"raw": "80/400 mg / tab", "type": "tablet", "mg_per_tab": 400.0}, "dose_text": "q 12 hr", "approx": null, "interval": "q 12 hr", "notes": "MAX : 160 mg of TMP", "model": null, "calc_min_10kg": 40.0, "calc_max_10kg": 60.0, "vol_min_10kg": 0.5, "vol_max_10kg": 0.75, "is_kg_based": false}, {"section": "Quinolones", "drug": "Ciprofloxacin", "preparation": "250 mg, 500 mg / tab", "prep_info": {"raw": "250 mg, 500 mg / tab", "type": "tablet", "mg_per_tab": 500.0}, "dose_text": "20 - 40 mkDay", "approx": "\u0e43\u0e0a\u0e49\u0e02\u0e19\u0e32\u0e14 250 mg / tab", "interval": "q 12 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 20.0, "max": 40.0, "doses_per_day": 2}, "calc_min_10kg": 100.0, "calc_max_10kg": 200.0, "vol_min_10kg": 0.4, "vol_max_10kg": 0.8, "is_kg_based": false}, {"section": "Quinolones", "drug": "Ciprofloxacin", "preparation": null, "prep_info": null, "dose_text": "q 8 - 12 hr", "approx": null, "interval": null, "notes": "MAX : 1.5 gm / day", "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Quinolones", "drug": "Norfloxacin", "preparation": "100 mg, 200 mg,", "prep_info": {"type": "unknown", "raw": "100 mg, 200 mg,"}, "dose_text": "15 - 20 mkDay", "approx": "\u0e43\u0e0a\u0e49\u0e02\u0e19\u0e32\u0e14 200 mg / tab", "interval": "q 12 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 15.0, "max": 20.0, "doses_per_day": 2}, "calc_min_10kg": 75.0, "calc_max_10kg": 100.0, "vol_min_10kg": 0.375, "vol_max_10kg": 0.5, "is_kg_based": false}, {"section": "Quinolones", "drug": "Norfloxacin", "preparation": "400 mg / tab", "prep_info": {"raw": "400 mg / tab", "type": "tablet", "mg_per_tab": 400.0}, "dose_text": "q 12 hr", "approx": null, "interval": null, "notes": "MAX : 400 mg / day", "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Others", "drug": "Metronidazole", "preparation": null, "prep_info": null, "dose_text": "22.5 - 40 mkDay IV q 8 hr", "approx": null, "interval": "q 8 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 22.5, "max": 40.0, "doses_per_day": 3}, "calc_min_10kg": 75.0, "calc_max_10kg": 133.33333333333334, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Others", "drug": "Metronidazole", "preparation": "200 mg / 5 mL", "prep_info": {"raw": "200 mg / 5 mL", "type": "syrup", "mg_per_ml": 40.0}, "dose_text": "30 - 50 mkDay PO q 8 hr", "approx": "10 kg = 1/2 \u0e0a\u0e49\u0e2d\u0e19\u0e0a\u0e32", "interval": "q 8 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 30.0, "max": 50.0, "doses_per_day": 3}, "calc_min_10kg": 100.0, "calc_max_10kg": 166.66666666666666, "vol_min_10kg": 2.5, "vol_max_10kg": 4.166666666666666, "is_kg_based": false}, {"section": "Others", "drug": "Metronidazole", "preparation": "200 mg, 500 mg / tab", "prep_info": {"raw": "200 mg, 500 mg / tab", "type": "tablet", "mg_per_tab": 500.0}, "dose_text": null, "approx": "\u0e43\u0e0a\u0e49\u0e02\u0e19\u0e32\u0e14 200 mg / tab", "interval": "q 8 hr", "notes": "MAX : 1.5 gm IV, 2.25 gm PO / day", "model": null, "calc_min_10kg": 100.0, "calc_max_10kg": 166.66666666666666, "vol_min_10kg": 0.5, "vol_max_10kg": 0.8333333333333333, "is_kg_based": false}, {"section": "Others", "drug": "Doxycycline", "preparation": "100 mg / cap", "prep_info": {"raw": "100 mg / cap", "type": "capsule", "mg_per_cap": 100.0}, "dose_text": "2 - 5 mkDay", "approx": null, "interval": "q 12 hr", "notes": null, "model": {"type": "mgkg_per_day", "min": 2.0, "max": 5.0, "doses_per_day": 2}, "calc_min_10kg": 10.0, "calc_max_10kg": 25.0, "vol_min_10kg": 0.1, "vol_max_10kg": 0.25, "is_kg_based": false}, {"section": "Others", "drug": "Doxycycline", "preparation": null, "prep_info": null, "dose_text": "q 12 - 24 hr", "approx": null, "interval": null, "notes": "MAX : 200 mg / day", "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Oseltamivir", "preparation": "75 mg / tab", "prep_info": {"raw": "75 mg / tab", "type": "tablet", "mg_per_tab": 75.0}, "dose_text": "Preterm", "approx": null, "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Oseltamivir", "preparation": null, "prep_info": null, "dose_text": null, "approx": "1 mkDose bid", "interval": "q 12 hr", "notes": null, "model": null, "calc_min_10kg": 10.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Oseltamivir", "preparation": null, "prep_info": null, "dose_text": null, "approx": "1.5 mkDose bid", "interval": "q 12 hr", "notes": null, "model": null, "calc_min_10kg": 15.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Oseltamivir", "preparation": null, "prep_info": null, "dose_text": null, "approx": "3 mkDose bid", "interval": "q 12 hr", "notes": null, "model": null, "calc_min_10kg": 30.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Oseltamivir", "preparation": null, "prep_info": null, "dose_text": "Term - 9 mo", "approx": "3 mkDose bid", "interval": "q 12 hr", "notes": null, "model": null, "calc_min_10kg": 30.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Oseltamivir", "preparation": null, "prep_info": null, "dose_text": "9 - 11 mo", "approx": "3.5 mkDose bid", "interval": "q 12 hr", "notes": null, "model": null, "calc_min_10kg": 35.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Oseltamivir", "preparation": null, "prep_info": null, "dose_text": "1 - 12 yr", "approx": null, "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Oseltamivir", "preparation": null, "prep_info": null, "dose_text": null, "approx": "30 mg bid", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Oseltamivir", "preparation": null, "prep_info": null, "dose_text": null, "approx": "45 mg bid", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Oseltamivir", "preparation": null, "prep_info": null, "dose_text": null, "approx": "60 mg bid", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Oseltamivir", "preparation": null, "prep_info": null, "dose_text": null, "approx": "75 mg bid", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Oseltamivir", "preparation": null, "prep_info": null, "dose_text": "\u2265 13 yr - adults", "approx": "75 mg bid", "interval": null, "notes": "Total course 10 days", "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Acyclovir", "preparation": "200 mg, 400 mg,", "prep_info": {"type": "unknown", "raw": "200 mg, 400 mg,"}, "dose_text": "Herpes simplex (HSV)", "approx": "** encephalitis", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Acyclovir", "preparation": "800 mg / tab", "prep_info": {"raw": "800 mg / tab", "type": "tablet", "mg_per_tab": 800.0}, "dose_text": null, "approx": "60 mkDay IV in 1 - 2 hr", "interval": "q 8 hr", "notes": "x 21 days", "model": null, "calc_min_10kg": 200.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Acyclovir", "preparation": null, "prep_info": null, "dose_text": null, "approx": "30 - 45 mkDay IV in 1-2 hr", "interval": "q 8 hr", "notes": "14 - 21 days", "model": null, "calc_min_10kg": 100.0, "calc_max_10kg": 150.0, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Acyclovir", "preparation": null, "prep_info": null, "dose_text": null, "approx": "30 mkDay IV in 1-2 hr", "interval": "q 8 hr", "notes": "14 - 21 days", "model": null, "calc_min_10kg": 100.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Acyclovir", "preparation": null, "prep_info": null, "dose_text": "Varicella zoster (VZV)", "approx": "** chicken pox", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Acyclovir", "preparation": null, "prep_info": null, "dose_text": null, "approx": "80 mkDay * 4 times", "interval": "q 6 hr", "notes": "x 5 days", "model": null, "calc_min_10kg": 200.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Acyclovir", "preparation": null, "prep_info": null, "dose_text": null, "approx": "[ MAX 800 mg/dose or 3200 mg/d ]", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Acyclovir", "preparation": null, "prep_info": null, "dose_text": null, "approx": "30 mkDay IV in 1-2 hr", "interval": "q 8 hr", "notes": "7 - 10 days", "model": null, "calc_min_10kg": 100.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Acyclovir", "preparation": null, "prep_info": null, "dose_text": null, "approx": "or 1,500 mg / m2 / day", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Acyclovir", "preparation": null, "prep_info": null, "dose_text": "Herpes zoster", "approx": "** shingles", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Acyclovir", "preparation": null, "prep_info": null, "dose_text": null, "approx": "80 mkDay * 5 times", "interval": "* 5 times", "notes": "5 - 7 days", "model": null, "calc_min_10kg": 160.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Acyclovir", "preparation": null, "prep_info": null, "dose_text": null, "approx": "[ MAX 800 mg/dose or 3200 mg/d ]", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Acyclovir", "preparation": null, "prep_info": null, "dose_text": null, "approx": "30 mkDay IV in 1-2 hr", "interval": "q 8 hr", "notes": "7 - 10 days", "model": null, "calc_min_10kg": 100.0, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}, {"section": "Antivirals", "drug": "Acyclovir", "preparation": null, "prep_info": null, "dose_text": null, "approx": "or 1,500 mg / m2 / day", "interval": null, "notes": null, "model": null, "calc_min_10kg": null, "calc_max_10kg": null, "vol_min_10kg": null, "vol_max_10kg": null, "is_kg_based": false}]};
+
+function roundSmart(x){ if(x==null||isNaN(x)) return null; if (x<1) return Math.round(x*100)/100; if (x<10) return Math.round(x*10)/10; return Math.round(x); }
+function fmt(x, unit=''){ const v = roundSmart(x); return v==null? '—' : (unit? v+' '+unit : String(v)); }
+function dosesPerDayFromInterval(s){
+  if(!s) return null;
+  s = s.toLowerCase();
+  const m = s.match(/(\d+)\s*hr/g);
+  if(m){ 
+    let minHr = 100;
+    for(const t of m){ const n = parseInt(t); minHr = Math.min(minHr, n); }
+    if(minHr<100 && minHr>0) return Math.max(1, Math.round(24/minHr));
+  }
+  if(s.includes('od') || s.includes('q 24') || s.includes('hs')) return 1;
+  return null;
+}
+function computeDose(rec, w){
+  const model = rec.model;
+  let mgMin=null, mgMax=null, mLMin=null, mLMax=null, unitsMin=null, unitsMax=null;
+  if(model){
+    switch(model.type){
+      case 'mgkg_per_dose':
+        mgMin = model.min * w; mgMax = (model.max||model.min) * w; break;
+      case 'mgkg_per_day': {
+        const n = model.doses_per_day || dosesPerDayFromInterval(rec.interval) || 1;
+        mgMin = model.min * w / n; mgMax = (model.max||model.min) * w / n; break;
+      }
+      case 'mcgkg_per_dose':
+        mgMin = (model.min * w)/1000; mgMax = (model.max||model.min)*w/1000; break;
+      case 'mlkg_per_dose':
+        mLMin = model.min * w; mLMax = (model.max||model.min)*w; break;
+      case 'unitskg_per_day': {
+        const n = model.doses_per_day || dosesPerDayFromInterval(rec.interval) || 1;
+        unitsMin = model.min * w / n; unitsMax = (model.max||model.min)* w / n; break;
+      }
+      case 'threshold_mcgdose': {
+        const val_mcg = (w < model.threshold ? model.lt_mcg : model.ge_mcg);
+        if(val_mcg != null){ mgMin = mgMax = val_mcg/1000; }
+        break;
+      }
+    }
+  } else if (rec.calc_min_10kg!=null || rec.calc_max_10kg!=null){
+    const isKg = !!rec.is_kg_based;
+    const scale = isKg ? (w/10.0) : 1.0;
+    const a = rec.calc_min_10kg!=null ? rec.calc_min_10kg * scale : null;
+    const b = rec.calc_max_10kg!=null ? rec.calc_max_10kg * scale : a;
+    if(rec.dose_text && /u\s*\/\s*kg/i.test(rec.dose_text)){
+      unitsMin = a!=null ? a*1e6 : null;
+      unitsMax = b!=null ? b*1e6 : null;
+    } else {
+      mgMin = a; mgMax = b;
+    }
+  }
+  if(rec.prep_info && (mgMin!=null || mgMax!=null)){
+    const p = rec.prep_info;
+    if(p.type==='syrup' && p.mg_per_ml){
+      mLMin = mgMin!=null? (mgMin / p.mg_per_ml) : null;
+      mLMax = mgMax!=null? (mgMax / p.mg_per_ml) : null;
+    } else if(p.type==='tablet' && p.mg_per_tab){
+      mLMin = mgMin!=null? (mgMin / p.mg_per_tab) : null;
+      mLMax = mgMax!=null? (mgMax / p.mg_per_tab) : null;
+    } else if(p.type==='capsule' && p.mg_per_cap){
+      mLMin = mgMin!=null? (mgMin / p.mg_per_cap) : null;
+      mLMax = mgMax!=null? (mgMax / p.mg_per_cap) : null;
+    } else if(p.type==='vial' && p.mg_per_vial){
+      mLMin = mgMin!=null? (mgMin / p.mg_per_vial) : null;
+      mLMax = mgMax!=null? (mgMax / p.mg_per_vial) : null;
+    }
+  }
+  return { mgMin, mgMax, mLMin, mLMax, unitsMin, unitsMax };
+}
+
+function normalizeDoseText(s){
+  if(!s) return '';
+  return s.replace(/mkDay/gi,'mg/kg/day').replace(/mkDose/gi,'mg/kg/dose');
+}
+
+function renderTable(kind){
+  const body = document.getElementById(kind==='dose'?'doseBody':'atbBody');
+  body.innerHTML = '';
+  const w = parseFloat(document.getElementById('ibw').value) || 0;
+  const q = (document.getElementById('search').value || '').toLowerCase();
+
+  const ROWS = DATA[kind];
+  let curSection = null, curDrug = null;
+  for(const rec of ROWS){
+    if(rec.drug==='Drug') continue;
+    const hay = [rec.section, rec.drug, rec.preparation, normalizeDoseText(rec.dose_text||''), rec.interval, rec.notes, rec.approx].filter(Boolean).join(' ').toLowerCase();
+    if(q && !hay.includes(q)) continue;
+
+    if(rec.section && rec.section!==curSection){
+      curSection = rec.section;
+      const trS = document.createElement('tr');
+      const tdS = document.createElement('td');
+      tdS.colSpan=7; tdS.className='section'; tdS.textContent = rec.section;
+      trS.appendChild(tdS); body.appendChild(trS);
+    }
+    if(rec.drug && rec.drug!==curDrug){ curDrug = rec.drug; }
+    const tr = document.createElement('tr');
+    const dose = computeDose(rec, w);
+
+    let doseText = '—';
+    if(dose.unitsMin!=null || dose.unitsMax!=null){
+      const a = dose.unitsMin!=null? Math.round(dose.unitsMin).toLocaleString() : null;
+      const b = dose.unitsMax!=null? Math.round(dose.unitsMax).toLocaleString() : a;
+      doseText = (a && b && a!==b) ? `${a} – ${b} units` : `${a||b} units`;
+    } else if (dose.mgMin!=null || dose.mgMax!=null){
+      const a = fmt(dose.mgMin,'mg'), b = fmt(dose.mgMax,'mg');
+      doseText = (a && b && a!==b) ? `${a} – ${b}` : (a || b || '—');
+    } else if (dose.mLMin!=null || dose.mLMax!=null){
+      const a = fmt(dose.mLMin,'mL'), b = fmt(dose.mLMax,'mL');
+      doseText = (a && b && a!==b) ? `${a} – ${b}` : (a || b || '—');
+    }
+
+    let volText = '—';
+    if(rec.prep_info && (dose.mgMin!=null || dose.mgMax!=null)){
+      const p = rec.prep_info;
+      if(p.type==='syrup' && p.mg_per_ml){
+        const a = fmt(dose.mgMin/p.mg_per_ml, 'mL'); const b = fmt(dose.mgMax/p.mg_per_ml,'mL');
+        volText = (a && b && a!==b)? `${a} – ${b}` : (a || b || '—');
+      } else if(p.type==='tablet' && p.mg_per_tab){
+        const a = fmt(dose.mgMin/p.mg_per_tab, 'tab'); const b = fmt(dose.mgMax/p.mg_per_tab,'tab');
+        volText = (a && b && a!==b)? `${a} – ${b}` : (a || b || '—');
+      } else if(p.type==='capsule' && p.mg_per_cap){
+        const a = fmt(dose.mgMin/p.mg_per_cap, 'cap'); const b = fmt(dose.mgMax/p.mg_per_cap,'cap');
+        volText = (a && b && a!==b)? `${a} – ${b}` : (a || b || '—');
+      } else if(p.type==='vial' && p.mg_per_vial){
+        const a = fmt(dose.mgMin/p.mg_per_vial, 'vial'); const b = fmt(dose.mgMax/p.mg_per_vial,'vial');
+        volText = (a && b && a!==b)? `${a} – ${b}` : (a || b || '—');
+      }
+    }
+
+    const cells = [
+      rec.drug || '',
+      rec.preparation || '',
+      normalizeDoseText(rec.dose_text || ''),
+      doseText,
+      volText,
+      rec.interval || '',
+      rec.notes || ''
+    ];
+    for(const c of cells){
+      const td = document.createElement('td'); td.textContent = c; tr.appendChild(td);
+    }
+    body.appendChild(tr);
+  }
+}
+
+function applyIBWHelper(){
+  const use = document.getElementById('useIBWHelper').checked;
+  const ageUnit = document.getElementById('ageUnit').value;
+  let suggest = null;
+  if(!use){ document.getElementById('ibwSuggest').textContent=''; return; }
+  if(ageUnit==='mo'){
+    const m = parseFloat(document.getElementById('ageMonths').value)||0;
+    suggest = (m+9)/2;
+  } else {
+    const a = parseFloat(document.getElementById('ageYears').value)||0;
+    if(a===0){ suggest=3; }
+    else if(a>=1 && a<=6){ suggest = 2*a+8; }
+    else if(a>=7 && a<=12){ suggest = (7*a - 5)/2; }
+  }
+  if(suggest!=null){
+    const v = Math.round(suggest*10)/10;
+    document.getElementById('ibwSuggest').textContent = 'IBW ตามสูตรจากไฟล์: '+v+' kg';
+    document.getElementById('ibw').value = v;
+  }
+}
+
+function recalcAll(){
+  const w = parseFloat(document.getElementById('ibw').value)||0;
+  let mhr = 0;
+  if(w<=10) mhr = w*4; else if(w<=20) mhr = 40 + (w-10)*2; else mhr = 60 + (w-20)*1;
+  const pct = parseFloat(document.getElementById('dehyd').value)||0;
+  const defTot = pct*10*w;
+  const defHr = defTot/24;
+  const bolus = w*10;
+  document.getElementById('maintKpi').textContent = Math.round(mhr);
+  document.getElementById('defTot').textContent = Math.round(defTot);
+  document.getElementById('defHr').textContent = Math.round(defHr);
+  document.getElementById('totalHr').textContent = Math.round(mhr+defHr);
+  document.getElementById('bolusKpi').textContent = Math.round(bolus);
+
+  const ageY = document.getElementById('ageUnit').value==='yr' ? (parseFloat(document.getElementById('ageYears').value)||0) : (parseFloat(document.getElementById('ageMonths').value)||0)/12;
+  const cuff = ageY/4 + 3.5;
+  const uncuff = ageY/4 + 4;
+  const depth = ageY/2 + 12;
+  const suction = cuff*2; const icd = cuff*4;
+  const blade = w<10? 1 : (w<=30? 2 : 3);
+  document.getElementById('ettCuff').textContent = cuff.toFixed(1);
+  document.getElementById('ettUncuff').textContent = uncuff.toFixed(1);
+  document.getElementById('ettDepth').textContent = depth.toFixed(1);
+  document.getElementById('suctionNG').textContent = Math.round(suction);
+  document.getElementById('icdSize').textContent = Math.round(icd);
+  document.getElementById('blade').textContent = 'No. '+blade;
+
+  document.getElementById('epiIV').textContent = (0.01*w).toFixed(2);
+  document.getElementById('epiET').textContent = (0.1*w).toFixed(2);
+  document.getElementById('amio').textContent = (5*w).toFixed(0);
+  document.getElementById('lido').textContent = (1*w).toFixed(0);
+  const atrop = Math.min(0.5, Math.max(0.1, 0.02*w));
+  document.getElementById('atropine').textContent = atrop.toFixed(2);
+
+  renderTable('dose'); renderTable('atb');
+}
+
+function setup(){
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.addEventListener('click', () => { 
+      document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      const t = btn.dataset.tab;
+      document.getElementById('doseSec').style.display = (t==='dose')?'block':'none';
+      document.getElementById('atbSec').style.display = (t==='atb')?'block':'none';
+      document.getElementById('fluidSec').style.display = (t==='fluid')?'block':'none';
+      document.getElementById('palsSec').style.display = (t==='pals')?'block':'none';
+      document.getElementById('searchBar').style.display = (t==='dose'||t==='atb')?'flex':'none';
+    });
+  });
+  document.getElementById('ageUnit').addEventListener('change', (e)=>{
+    const v = e.target.value;
+    document.getElementById('ageYearsBox').style.display = v==='yr'?'block':'none';
+    document.getElementById('ageMonthsBox').style.display = v==='mo'?'block':'none';
+    applyIBWHelper(); recalcAll();
+  });
+  ['ageYears','ageMonths','ibw','dehyd'].forEach(id=>{
+    document.getElementById(id).addEventListener('input', ()=>{ applyIBWHelper(); recalcAll(); });
+  });
+  document.getElementById('useIBWHelper').addEventListener('change', ()=>{ applyIBWHelper(); recalcAll(); });
+  document.getElementById('search').addEventListener('input', ()=>{ recalcAll(); });
+
+  applyIBWHelper(); recalcAll();
+}
+
+window.addEventListener('DOMContentLoaded', setup);
+</script>
+
+</body></html>

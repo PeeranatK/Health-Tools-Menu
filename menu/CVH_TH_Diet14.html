@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LE8: CVH (Thai 14‑Item Diet)</title>
+<style>
+  :root{ --bg:#f7fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --brand:#2563eb; --brand-2:#0ea5e9; --border:#e2e8f0; }
+  html,body{background:var(--bg);color:var(--ink);margin:0;padding:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,TH Sarabun New,Prompt,sans-serif;line-height:1.5}
+  .wrap{max-width:980px;margin:0 auto;padding:16px}
+  header{display:flex;gap:12px;align-items:center;padding:12px 0 8px 0}
+  .logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--brand),var(--brand-2));display:grid;place-items:center;color:white;font-weight:700}
+  h1{font-size:1.35rem;margin:0}
+  .sub{color:var(--muted);font-size:0.95rem}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin:12px 0;box-shadow:0 1px 0 rgba(15,23,42,.03)}
+  .grid{display:grid;grid-template-columns:1fr;gap:12px}
+  @media(min-width:720px){ .grid{grid-template-columns:1fr 1fr} }
+  label{display:block;font-weight:600;margin-bottom:6px}
+  input[type=number], select{width:100%;padding:12px;border:1px solid var(--border);border-radius:10px;font-size:1.05rem;background:#fff;box-sizing:border-box}
+  .hint{color:var(--muted);font-size:0.95rem;margin-top:6px}
+  .metric-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+  .metric-title{font-weight:700}
+  .score-chip{font-weight:700;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:#f8fafc;font-size:0.95rem}
+  .bar{height:10px;border-radius:999px;background:#e5e7eb;overflow:hidden}
+  .bar>span{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand-2));width:0%}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .kpi{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+  .total{display:flex;align-items:center;gap:14px}
+  .total .big{font-size:2rem;font-weight:800}
+  .pill{padding:6px 10px;border-radius:999px;border:1px solid var(--border);font-weight:700}
+  .ok{color:#065f46;background:#ecfdf5;border-color:#a7f3d0}
+  .mid{color:#92400e;background:#fffbeb;border-color:#fde68a}
+  .low{color:#991b1b;background:#fef2f2;border-color:#fecaca}
+  .footer{color:var(--muted);font-size:0.9rem;margin-top:12px}
+  .btn{display:inline-block;padding:12px 14px;border-radius:10px;border:1px solid var(--border);background:#111827;color:#fff;text-decoration:none;font-weight:700}
+  .btn.secondary{background:#fff;color:#111827}
+  .btnrow{display:flex;gap:10px;flex-wrap:wrap}
+  .note{background:#eef2ff;border:1px solid #c7d2fe;padding:12px;border-radius:10px}
+  .sep{height:1px;background:var(--border);margin:12px 0}
+  .advice{border-left:4px solid var(--border);padding:10px 12px;background:#f8fafc;border-radius:8px;margin-top:10px}
+  .advice h4{margin:0 0 6px 0;font-size:1rem}
+  .advice ul{margin:6px 0 0 18px}
+  .advice li{margin:4px 0}
+  .inline-badge{display:inline-block;margin-left:8px;padding:2px 8px;border:1px solid var(--border);border-radius:999px;background:#fff;font-weight:700}
+  .table{width:100%;border-collapse:separate;border-spacing:0 8px}
+  .table th,.table td{vertical-align:top}
+  .q{font-weight:600}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">LE8</div>
+      <div>
+        <h1>LE8 CVH – แบบประเมินอาหารไทย 14 ข้อ (ปรับคะแนนเป็น 0–100)</h1>
+        <div class="sub">คะแนนแต่ละด้าน 0–100, คะแนนรวม = เฉลี่ยทั้ง 8 ด้าน • ใช้ออฟไลน์ได้</div>
+      </div>
+    </header>
+
+    <div class="card">
+      <div class="grid">
+        <div>
+          <label>ช่วงอายุ</label>
+          <select id="ageGroup">
+            <option value="adult" selected>ผู้ใหญ่ (≥18 ปี)</option>
+            <option value="teen">เด็กโต/วัยรุ่น (14–17 ปี)</option>
+            <option value="child">เด็ก (2–13 ปี)</option>
+          </select>
+          <div class="hint">ช่วงอายุมีผลต่อเกณฑ์การนอนหลับ</div>
+        </div>
+        <div>
+          <label>เพศสภาพ (ไม่บังคับ)</label>
+          <select id="sex">
+            <option value="" selected>— ไม่ระบุ —</option>
+            <option value="female">หญิง</option>
+            <option value="male">ชาย</option>
+            <option value="other">อื่นๆ</option>
+          </select>
+        </div>
+      </div>
+      <div class="sep"></div>
+      <div class="note">หัวข้อ (1) อาหาร ใช้แบบไทย 14 ข้อ: เลือกความถี่ที่ “ตรงกับสิ่งที่ทำจริง” ต่อสัปดาห์ (5=ทุกวัน … 1=ไม่กินเลย). ระบบจะกลับทิศให้เองสำหรับพฤติกรรมที่ไม่พึงประสงค์ แล้วสเกลรวมเป็น 0–100</div>
+    </div>
+
+    <div id="metrics"></div>
+
+    <div class="card" id="summary">
+      <div class="metric-head"><div class="metric-title">ผลรวมคะแนน CVH</div></div>
+      <div class="total">
+        <div class="big" id="totalScore">—</div>
+        <div id="riskBand" class="pill">ยังไม่คำนวณ</div>
+      </div>
+      <div class="hint">เกณฑ์: 80–100 = ดีมาก, 50–79 = ปานกลาง, &lt;50 = เสี่ยงสูง</div>
+      <div id="overallAdvice" class="advice" style="display:none"></div>
+      <div class="btnrow" style="margin-top:10px">
+        <a class="btn" href="#" onclick="calculate();window.scrollTo({top:0,behavior:'smooth'});return false;">คำนวณคะแนน</a>
+        <a class="btn secondary" href="#" onclick="resetForm();return false;">ล้างค่าเริ่มใหม่</a>
+        <a class="btn secondary" href="#" onclick="window.print();return false;">พิมพ์/บันทึกเป็น PDF</a>
+      </div>
+      <div class="footer">ประมวลผลบนอุปกรณ์ของท่านเท่านั้น</div>
+    </div>
+    <a href="../index.html" style="
+      display: inline-block;
+      background: #3498db;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 8px;
+      text-decoration: none;
+      margin: 10px 0;
+      font-weight: bold;
+    ">← Return to Menu</a>
+
+    <div class="footer">แหล่งอ้างอิงโครงร่างแอปและเกณฑ์ LE8: AHA 2022; แบบประเมินอาหารไทย 14 ข้อจากแบบฟอร์มประเมินพฤติกรรมสุขภาพ</div>
+  </div>
+
+<script>
+// ---------- Diet (Thai 14-item) setup ----------
+const dietItems = [
+  // Sweet
+  {id:1, text:'ดื่มเครื่องดื่มที่มีรสหวาน (เช่น น้ำอัดลม ชา/กาแฟเย็น น้ำปั่น น้ำหวาน ฯลฯ)', good:false},
+  {id:2, text:'กินขนมหวาน/เบเกอรี่/ช็อกโกแลต/ขนมไทย', good:false},
+  {id:3, text:'เติมน้ำตาลเพิ่มลงในอาหารหรือเครื่องดื่ม', good:false},
+  {id:4, text:'กินผลไม้รสหวานจัดหรือผลไม้แปรรูป', good:false},
+  // Fat
+  {id:5, text:'กินเนื้อสัตว์ติดมัน/หนังไก่หนังเป็ด/หมูสามชั้น ฯลฯ', good:false},
+  {id:6, text:'กินอาหารทอด/ผัด/ปรุงด้วยกะทิ', good:false},
+  {id:7, text:'กินอาหารไขมันสูง (ฟาสต์ฟู้ด/เบเกอรี่/ขนมกรุบกรอบ)', good:false},
+  // Salt
+  {id:8, text:'กินเนื้อสัตว์แปรรูป/อาหารหมักดอง (กะปิ ปลาเค็ม แหนม ปลาร้า ฯลฯ)', good:false},
+  {id:9, text:'กินอาหารกึ่งสำเร็จรูป/อาหารกระป๋อง/แช่แข็ง (เช่น บะหมี่กึ่งสำเร็จรูป/ปลากระป๋อง)', good:false},
+  {id:10,text:'ซดน้ำซุป/น้ำแกง/น้ำส้มตำ/น้ำก๋วยเตี๋ยว', good:false},
+  {id:11,text:'เติมเครื่องปรุงรส/น้ำจิ้ม (ซีอิ๊ว ซอส น้ำปลา ผงชูรส ฯลฯ)', good:false},
+  // Positive
+  {id:12,text:'กินผักอย่างน้อยครึ่งหนึ่งของอาหารแต่ละมื้อ', good:true},
+  {id:13,text:'กินผลไม้สด', good:true},
+  {id:14,text:'อ่านฉลากโภชนาการก่อนเลือกกินอาหาร', good:true},
+];
+
+const freqOptions = [
+  {val:1, label:'ไม่กินเลย'},
+  {val:2, label:'1–2 วัน/สัปดาห์'},
+  {val:3, label:'3–4 วัน/สัปดาห์'},
+  {val:4, label:'5–6 วัน/สัปดาห์'},
+  {val:5, label:'ทุกวัน'},
+];
+
+function dietInputHTML(){
+  let html = '<table class="table">';
+  dietItems.forEach((it, idx)=>{
+    html += `<tr>
+      <td class="q" style="width:58%">${idx+1}. ${it.text}</td>
+      <td style="width:42%">
+        <select id="dietQ${it.id}">${freqOptions.map(o=>`<option value="${o.val}">${o.label}</option>`).join('')}</select>
+      </td>
+    </tr>`;
+  });
+  html += `<tr><td class="q">รวมคะแนนย่อย (14–70)</td><td><span id="diet-raw" class="inline-badge">—</span></td></tr>`;
+  html += `</table>
+    <div class="hint">การให้คะแนน: พฤติกรรมไม่พึงประสงค์จะกลับทิศ (ยิ่งทำถี่ ยิ่งได้น้อย) ส่วนพฤติกรรมพึงประสงค์ให้คะแนนตามความถี่ตรงไปตรงมา</div>`;
+  return html;
+}
+
+function scoreThaiDiet14(){
+  let total14 = 0;
+  for(const it of dietItems){
+    const v = parseInt(document.getElementById('dietQ'+it.id).value,10);
+    if(isNaN(v)) return null; // should not happen; select has defaults
+    // For positive items (good=true): score = v (1..5). Negative items: reverse = 6 - v (so 5->1, 1->5)
+    const s = it.good ? v : (6 - v);
+    total14 += s;
+  }
+  // Update raw badge
+  const rawBadge = document.getElementById('diet-raw');
+  if(rawBadge){ rawBadge.textContent = total14; }
+  // Scale to 0–100: min 14, max 70
+  const scaled = Math.max(0, Math.min(100, Math.round(((total14 - 14) / (70 - 14)) * 100)));
+  return scaled;
+}
+
+// ---------- Other LE8 metrics (unchanged) ----------
+const metrics = [
+  {
+    key:'diet',
+    title:'1) พฤติกรรมการรับประทานอาหาร (แบบไทย 14 ข้อ)',
+    input: dietInputHTML(),
+    score: scoreThaiDiet14,
+    advice: (s)=>{
+      if(s===null) return [];
+      if(s>=80) return [
+        'คงรูปแบบการกินเพื่อหัวใจ ผักผลไม้ ≥4–5 ส่วน/วัน เลี่ยงน้ำตาล/ไขมันอิ่มตัว/โซเดียมส่วนเกิน',
+        'ทบทวนเมนูและพฤติกรรมที่ทำได้ดีไว้ต่อเนื่อง'
+      ];
+      if(s>=50) return [
+        'ตั้งเป้า “ลดหวาน มัน เค็ม” ต่อสัปดาห์ทีละ 1–2 พฤติกรรม เช่น ตัดน้ำอัดลมให้เหลือ ≤1 ครั้ง/สัปดาห์',
+        'เพิ่มผักให้ครึ่งจานทุกมื้อ และเพิ่มผลไม้ไม่หวาน วันละ 1–2 ส่วน',
+        'อ่านฉลากโภชนาการก่อนซื้อทุกครั้ง'
+      ];
+      return [
+        'ทำแผนอาหารรายสัปดาห์ ตัดเครื่องดื่มหวาน/ของทอด/อาหาร ultra‑processed',
+        'ลดโซเดียม (เลี่ยงน้ำซุป/น้ำแกง/ปรุงเพิ่ม) และเลือกโปรตีนไม่ติดมัน',
+        'พิจารณาปรึกษานักกำหนดอาหารเพื่อโค้ชชิ่งเชิงลึก'
+      ];
+    }
+  },
+  {
+    key:'pa',
+    title:'2) กิจกรรมทางกาย (Physical Activity)',
+    input:`
+      <label>นาที/สัปดาห์ของกิจกรรมระดับปานกลางถึงหนัก</label>
+      <input id="paMin" type="number" min="0" max="2000" placeholder="เช่น 150">
+      <div class="hint">ดีมาก: ≥150 นาที/สัปดาห์ (หรือกิจกรรมหนัก ≥75 นาที/สัปดาห์) + เวท ≥2 วัน/สัปดาห์</div>`,
+    score:()=>{const m=parseFloat(paMin.value); if(isNaN(m)) return null; if(m>=150) return 95; if(m>=60) return 75; if(m>0) return 50; return 30;},
+    advice:(s)=> s==null?[]: s>=80?['รักษา ≥150 นาที/สัปดาห์ + แรงต้าน 2 วัน/สัปดาห์','ลดเวลานั่งนาน ๆ']:
+      s>=50?['เดินเร็ว 30 นาที/วัน 5 วัน/สัปดาห์ (แบ่งเป็นช่วงละ 10 นาทีได้)','เพิ่มกิจกรรมในชีวิตประจำวัน','เสริมแรงต้าน 2 วัน/สัปดาห์']:[
+      'เริ่ม 5–10 นาที/วัน เพิ่มทีละ 5 นาที/สัปดาห์','มีโรคร่วมรุนแรงให้ปรึกษาแพทย์ก่อน']
+  },
+  {
+    key:'nic',
+    title:'3) การได้รับนิโคติน/บุหรี่ (Nicotine Exposure)',
+    input:`
+      <label>สถานะการสัมผัสนิโคติน</label>
+      <select id="nicStatus">
+        <option value="">— เลือก —</option>
+        <option value="none">ไม่สูบ / เลิก≥12 เดือน / ไม่รับควันมือสอง</option>
+        <option value="some">เป็นครั้งคราว / ได้รับควันมือสองประจำ / ใช้ e‑cigarette บ้าง</option>
+        <option value="daily">สูบประจำ / ใช้ vape ทุกวัน</option>
+      </select>`,
+    score:()=>{const v=nicStatus.value; if(!v) return null; if(v==='none') return 100; if(v==='some') return 55; return 20;},
+    advice:(s)=> s==null?[]: s>=80?['คงภาวะปลอดนิโคตินและหลีกเลี่ยงควันบุหรี่มือสอง']:
+      s>=50?['กำหนดวันเลิกภายใน 2–4 สัปดาห์ ใช้ NRT/วาเรนิคลีน/บูโพรพิออน','ทำพื้นที่ปลอดบุหรี่ร่วมกับครอบครัว']:[
+      'โปรแกรมเลิกบุหรี่เข้มข้น (ยา+ให้คำปรึกษา)','งดใช้ vape/e‑cigarette แทนการสูบ']
+  },
+  {
+    key:'sleep',
+    title:'4) การนอนหลับ (Sleep Health)',
+    input:`
+      <label>ชั่วโมงการนอนเฉลี่ย/คืน</label>
+      <input id="sleepH" type="number" min="0" max="24" step="0.1" placeholder="เช่น 7.5">
+      <div class="hint">ผู้ใหญ่: 7–9 ชม.; วัยรุ่น: 8–10 ชม.; เด็ก: 9–11 ชม.</div>`,
+    score:()=>{const h=parseFloat(sleepH.value); if(isNaN(h)) return null; const ag=ageGroup.value; let min=7,max=9; if(ag==='teen'){min=8;max=10;} if(ag==='child'){min=9;max=11;} if(h>=min&&h<=max) return 95; if((ag==='adult'&&(h>=6&&h<=10))||(ag==='teen'&&(h>=7&&h<=11))||(ag==='child'&&(h>=8&&h<=12))) return 70; return 40;},
+    advice:(s)=> s==null?[]: s>=80?['คงตารางนอนสม่ำเสมอ จำกัดคาเฟอีนหลังบ่าย เลี่ยงแอลกอฮอล์ก่อนนอน']:
+      s>=50?['กำหนดตารางนอน 7 คืน ปรับห้องนอนให้มืด/เย็น/เงียบ','คัดกรอง OSA ถ้ามีกรนดัง/ง่วงมาก']:[
+      'ทำ sleep hygiene เข้มข้น (งดหน้าจอ ≥60 นาที)','พิจารณาคลินิกการนอนหลับ/ทำ sleep study']
+  },
+  {
+    key:'bmi',
+    title:'5) ดัชนีมวลกาย (BMI)',
+    input:`
+      <div class="row">
+        <div><label>น้ำหนัก (กก.)</label><input id="wt" type="number" min="0" step="0.1" placeholder="เช่น 68.0"></div>
+        <div><label>ส่วนสูง (ซม.)</label><input id="ht" type="number" min="0" step="0.1" placeholder="เช่น 170"></div>
+      </div>
+      <div class="hint">ระบบจะคำนวณ BMI อัตโนมัติ</div>`,
+    score:()=>{const w=parseFloat(wt.value), h=parseFloat(ht.value); if(isNaN(w)||isNaN(h)||h<=0) return null; const bmi=w/Math.pow(h/100,2); window._bmi=bmi; if(bmi>=18.5&&bmi<25) return 100; if(bmi>=25&&bmi<30) return 70; if(bmi<18.5) return 40; return 40;},
+    advice:(s)=> s==null?[]: s>=80?['คงน้ำหนัก ติดตามรอบเอวทุก 3 เดือน รักษาพฤติกรรมดีเดิม']:
+      s>=50?['ตั้งเป้าลด 5–10% ใน 6–12 เดือน (ขาดดุล 500–750 kcal/วัน)','ผสานโภชนาการ+กิจกรรม+เวทเทรนนิ่ง','พิจารณาปรึกษานักกำหนดอาหาร']:[
+      'โปรแกรมจัดการน้ำหนักแบบสหสาขา คัดกรอง HT/DM/OSA','พิจารณายาลดน้ำหนัก/เมแทบอลิกเซอเจอรี เมื่อเข้าเกณฑ์']
+  },
+  {
+    key:'lipid',
+    title:'6) ไขมันในเลือด (คำนวณ non‑HDL‑C = Total‑C − HDL‑C)',
+    input:`
+      <div class="row">
+        <div><label>Total‑C (mg/dL)</label><input id="tc" type="number" min="0" step="1" placeholder="เช่น 190"></div>
+        <div><label>HDL‑C (mg/dL) <span class="hint" style="font-weight:400">(ถ้ามี)</span></label><input id="hdl" type="number" min="0" step="1" placeholder="เช่น 45"></div>
+      </div>
+      <div class="hint">non‑HDL‑C ที่คำนวณได้: <span id="calc-nonhdl" class="inline-badge">—</span></div>`,
+    score:()=>{const t=parseFloat(tc.value), h=parseFloat(hdl.value); let nonhdl=null; if(!isNaN(t)&&!isNaN(h)) nonhdl=t-h; const badge=document.getElementById('calc-nonhdl'); if(badge){ if(nonhdl!==null&&isFinite(nonhdl)) badge.textContent=Math.round(nonhdl)+' mg/dL'; else if(!isNaN(t)&&isNaN(h)) badge.textContent='— (ไม่มี HDL)'; else badge.textContent='—'; } if(nonhdl!==null&&isFinite(nonhdl)){ if(nonhdl<130) return 95; if(nonhdl<160) return 70; return 40;} if(!isNaN(t)){ if(t<200) return 85; if(t<240) return 65; return 40;} return null;},
+    advice:(s)=> s==null?[]: s>=80?['ติดตามไขมันทุก 6–12 เดือน รักษาอาหารแบบหัวใจและออกกำลังกาย','หากมีความเสี่ยงสูง/โรคหัวใจ ให้ทำตามแนวทางเฉพาะโรค']:
+      s>=50?['ลดไขมันอิ่มตัว/ทรานส์ เพิ่มไฟเบอร์ละลายน้ำ 10–25 กรัม/วัน','พิจารณาเริ่มยาลดไขมันตามความเสี่ยงรวม']:[
+      'ปรับพฤติกรรมเข้มข้น และพิจารณา statin ± ezetimibe/PCSK9 ตามความเสี่ยง','คัดกรองสาเหตุทุติยภูมิ (hypothyroid, nephrotic, ยา)']
+  },
+  {
+    key:'gluc',
+    title:'7) น้ำตาลในเลือด (Glucose)',
+    input:`
+      <div class="row">
+        <div><label>HbA1c (%)</label><input id="a1c" type="number" min="3" max="20" step="0.1" placeholder="เช่น 5.6"></div>
+        <div><label>FPG (mg/dL)</label><input id="fpg" type="number" min="40" max="400" step="1" placeholder="เช่น 98"></div>
+      </div>`,
+    score:()=>{const a=parseFloat(a1c.value), f=parseFloat(fpg.value); if(!isNaN(a)){ if(a<5.7) return 95; if(a<6.5) return 70; return 40;} if(!isNaN(f)){ if(f<100) return 90; if(f<126) return 70; return 40;} return null;},
+    advice:(s)=> s==null?[]: s>=80?['คงน้ำหนักและกิจกรรม ตรวจ A1c/กลูโคส ปีละครั้ง']:
+      s>=50?['ลดน้ำหนัก 5–7% + ออกกำลัง ≥150 นาที/สัปดาห์','ติดตาม A1c ภายใน 3–6 เดือน; พิจารณา metformin หากเป็น prediabetes และเสี่ยงสูง']:[
+      'ดูแลเบาหวานแบบองค์รวม ปรับยา/เป้าหมาย A1c ตามรายบุคคล','เฝ้าระวังภาวะแทรกซ้อนและโรคร่วม (ASCVD/CKD/HF)']
+  },
+  {
+    key:'bp',
+    title:'8) ความดันโลหิต (BP)',
+    input:`
+      <div class="row">
+        <div><label>SBP เฉลี่ย (mmHg)</label><input id="sbp" type="number" min="60" max="260" step="1" placeholder="เช่น 118"></div>
+        <div><label>DBP เฉลี่ย (mmHg)</label><input id="dbp" type="number" min="30" max="160" step="1" placeholder="เช่น 76"></div>
+      </div>
+      <label style="margin-top:8px">กำลังกินยาลดความดันโลหิตอยู่หรือไม่</label>
+      <select id="bpMed"><option value="">— เลือก —</option><option value="no">ไม่ใช้ยา</option><option value="yes">กำลังใช้ยา</option></select>`,
+    score:()=>{const s=parseFloat(sbp.value), d=parseFloat(dbp.value), med=bpMed.value; if(isNaN(s)||isNaN(d)||!med) return null; if(s<120&&d<80&&med==='no') return 100; if((s>=120&&s<140)||(d>=80&&d<90)) return 70; if(s>=140||d>=90||med==='yes') return 45; return 60;},
+    advice:(s)=> s==null?[]: s>=80?['คงโซเดียม ≤1,500–2,000 มก./วัน, DASH, ออกกำลังสม่ำเสมอ','ติดตาม BP ที่บ้านเป็นระยะ']:
+      s>=50?['เริ่ม HBPM และลดโซเดียม/น้ำหนัก','ปรึกษาแพทย์หากมีความเสี่ยงร่วมสูง']:[
+      'ทานยาต่อเนื่อง + HBPM และติดตามใกล้ชิด','ประเมินสาเหตุทุติยภูมิ/ยาที่มีผลต่อ BP และปรับยาโดยแพทย์']
+  }
+];
+
+function render(){
+  const root = document.getElementById('metrics');
+  root.innerHTML='';
+  metrics.forEach(m=>{
+    const card=document.createElement('div'); card.className='card';
+    card.innerHTML=`
+      <div class="metric-head">
+        <div class="metric-title">${m.title}</div>
+        <div class="score-chip" id="${m.key}-chip">คะแนน: —</div>
+      </div>
+      <div>${m.input}</div>
+      <div class="hint kpi" style="margin-top:10px">
+        <div class="bar"><span id="${m.key}-bar"></span></div>
+        <div id="${m.key}-num">0</div>
+      </div>
+      <div id="advice-${m.key}" class="advice" style="display:none">
+        <h4>คำแนะนำเฉพาะด้าน</h4>
+        <ul id="advice-list-${m.key}"></ul>
+      </div>`;
+    root.appendChild(card);
+  });
+}
+
+function band(score){ if(score==null||isNaN(score)) return ['ยังไม่คำนวณ','']; if(score>=80) return ['ดีมาก','ok']; if(score>=50) return ['ปานกลาง','mid']; return ['ไม่ดี/เสี่ยงสูง','low']; }
+
+function overallAdviceText(avg){ if(isNaN(avg)) return null; if(avg>=80) return 'ภาพรวมดีมาก รักษาพฤติกรรมเดิม ติดตาม LE8 ทุก 6–12 เดือน และคงการตรวจคัดกรอง'; if(avg>=50) return 'ภาพรวมปานกลาง เลือกด้านที่คะแนนต่ำสุด 1–2 ด้าน ทำแผน 12 สัปดาห์ และติดตามทุก 4–8 สัปดาห์'; return 'ภาพรวมเสี่ยงสูง แนะนำโปรแกรมแบบสหสาขา ปรับพฤติกรรม + การรักษาตามข้อบ่งชี้ และติดตามใกล้ชิด'; }
+
+function calculate(){
+  let total=0,count=0,lowest={key:null,score:101};
+  metrics.forEach(m=>{
+    const s=m.score();
+    const bar=document.getElementById(m.key+'-bar');
+    const chip=document.getElementById(m.key+'-chip');
+    const num=document.getElementById(m.key+'-num');
+    const advBox=document.getElementById('advice-'+m.key);
+    const advList=document.getElementById('advice-list-'+m.key);
+    if(s==null){ chip.textContent='คะแนน: —'; bar.style.width='0%'; num.textContent='—'; advBox.style.display='none'; advList.innerHTML=''; return; }
+    total+=s; count+=1; if(s<lowest.score) lowest={key:m.key,score:s};
+    chip.textContent='คะแนน: '+Math.round(s); bar.style.width=(Math.max(0,Math.min(100,s)))+'%'; num.textContent=Math.round(s);
+    const items=m.advice(s); advList.innerHTML=''; items.forEach(t=>{ const li=document.createElement('li'); li.textContent=t; advList.appendChild(li); }); advBox.style.display=items.length?'block':'none';
+  });
+  const avg=count? total/count : NaN; const totalEl=document.getElementById('totalScore'); const rb=document.getElementById('riskBand'); const oa=document.getElementById('overallAdvice');
+  if(isNaN(avg)){ totalEl.textContent='—'; rb.textContent='กรอกข้อมูลให้ครบเพื่อคำนวณ'; rb.className='pill'; oa.style.display='none'; oa.innerHTML=''; }
+  else { const t=Math.round(avg); totalEl.textContent=t+' / 100'; const [label,cls]=band(t); rb.textContent=label; rb.className='pill '+cls; const txt=overallAdviceText(t); if(txt){ oa.style.display='block'; oa.innerHTML=`<h4>คำแนะนำภาพรวม</h4><ul><li>${txt}</li>${lowest.key? `<li>จุดเริ่มต้นที่ดี: โฟกัสที่ด้าน “${document.querySelector('#advice-'+lowest.key).parentElement.querySelector('.metric-title').textContent}”</li>`:''}</ul>`; } else { oa.style.display='none'; oa.innerHTML=''; } }
+}
+
+function resetForm(){ document.querySelectorAll('input, select').forEach(el=>{ if(el.id!=='ageGroup' && el.id!=='sex') el.value=''; }); const badge=document.getElementById('calc-nonhdl'); if(badge) badge.textContent='—'; document.getElementById('diet-raw').textContent='—'; calculate(); }
+
+document.addEventListener('input', e=>{ if(['INPUT','SELECT'].includes(e.target.tagName)) calculate(); });
+
+render();
+</script>
+</body>
+</html>

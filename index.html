@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Health Tools Menu</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f3f6f9;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px;
+    }
+    h1 {
+      color: #2c3e50;
+      margin-bottom: 20px;
+    }
+    .card-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 20px;
+      width: 100%;
+      max-width: 800px;
+    }
+    .card {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+      text-align: center;
+      padding: 20px;
+      transition: transform 0.2s ease;
+    }
+    .card:hover {
+      transform: translateY(-5px);
+    }
+    a {
+      text-decoration: none;
+      color: #2980b9;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <h1>Health Tools Menu</h1>
+  <div class="card-container">
+    <div class="card"><a href="menu/cardiovascular-health-score.html">Cardiovascular Health Score</a></div>
+    <div class="card"><a href="menu/CVH_TH_Diet14.html">CVH TH Diet 14</a></div>
+    <div class="card"><a href="menu/pediatric-calculator.html">Pediatric Calculator</a></div>
+    <div class="card"><a href="menu/perioperative-doac-manager.html">Perioperative DOAC Manager</a></div>
+  </div>
+</body>
+</html>
